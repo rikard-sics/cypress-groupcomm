@@ -766,7 +766,8 @@ public class OscoreAsRsClient {
 		}
 
 		MultiKey clientKey = new MultiKey(authCred, cKeyPair.get(KeyKeys.OKP_D).GetByteString());
-		GroupCtx groupOscoreCtx = Tools.generateGroupOSCOREContext(joinResponse, clientKey, groupName);
+		boolean isClient = memberName.equals("Client1") || memberName.equals("Client2");
+		GroupCtx groupOscoreCtx = Tools.generateGroupOSCOREContext(joinResponse, clientKey, groupName, isClient);
 
 		// Possibly continue with extra steps after joining (for client2 in the
 		// CYPRESS demo)

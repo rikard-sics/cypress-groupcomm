@@ -616,6 +616,14 @@ public class GroupOSCOREGroupMembershipResource extends CoapResource {
     	byte[] senderId = null;
         int signKeyCurve = 0;
 
+		// If the subject is re-joining (e.g. after a crash without a clean leave),
+		// free their old Sender ID now so that hardcoded IDs (0x11, 0x22) can be
+		// re-allocated below before the generic random-assignment fallback runs.
+		if (myGroup.isGroupMember(subject)) {
+			byte[] oldSenderId = myGroup.getGroupMemberSenderId(subject).GetByteString();
+			myGroup.deallocateSenderId(oldSenderId);
+		}
+
 		// === Ensure Client1 and Client2 get specific Sender IDs
 		CBORObject clientCred = joinRequest.get(CBORObject.FromObject(GroupcommParameters.CLIENT_CRED));
 		System.out.println("clientCred: " + Utils.toHexString(clientCred.EncodeToBytes()));

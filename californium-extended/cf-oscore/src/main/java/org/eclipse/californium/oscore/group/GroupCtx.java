@@ -85,6 +85,12 @@ public class GroupCtx {
 	boolean pairwiseModeResponses = false;
 	boolean pairwiseModeRequests = false;
 
+	private boolean useAppendixB1 = false;
+
+	public void setUseAppendixB1(boolean useAppendixB1) {
+		this.useAppendixB1 = useAppendixB1;
+	}
+
 	// Map holding replay windows for long exchanges
 	public HashMap<ByteId, ResponseReplayWindow> longExchanges = new HashMap<ByteId, ResponseReplayWindow>();
 
@@ -194,7 +200,7 @@ public class GroupCtx {
 		}
 
 		GroupSenderCtx senderCtx = new GroupSenderCtx(masterSecret, false, aeadAlg, senderId, null, hkdfAlg, 0,
-				masterSalt, idContext, ownPrivateKey, null, this);
+				masterSalt, idContext, ownPrivateKey, null, this, useAppendixB1);
 		senderCtx.setCommonIV(deriveCommonIv());
 		this.senderCtx = senderCtx;
 
@@ -240,7 +246,7 @@ public class GroupCtx {
 		}
 
 		GroupSenderCtx senderCtx = new GroupSenderCtx(masterSecret, false, aeadAlg, senderId, null, hkdfAlg, 0,
-				masterSalt, idContext, ownPrivateKey.getCoseKey(), ownPrivateKey.getRawKey(), this);
+				masterSalt, idContext, ownPrivateKey.getCoseKey(), ownPrivateKey.getRawKey(), this, useAppendixB1);
 		senderCtx.setCommonIV(deriveCommonIv());
 		this.senderCtx = senderCtx;
 

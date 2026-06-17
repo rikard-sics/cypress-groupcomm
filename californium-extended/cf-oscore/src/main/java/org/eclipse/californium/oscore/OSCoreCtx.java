@@ -19,6 +19,13 @@
  ******************************************************************************/
 package org.eclipse.californium.oscore;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileReader;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.UnsupportedEncodingException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.security.Security;
@@ -200,11 +207,10 @@ public class OSCoreCtx {
 	}
 
 	public OSCoreCtx(byte[] master_secret, boolean client, AlgorithmID alg, byte[] sender_id, byte[] recipient_id,
-			AlgorithmID kdf, Integer replay_size, byte[] master_salt, byte[] contextId, int maxUnfragmentedSize,
-			boolean appB1Enabled) throws OSException {
+			AlgorithmID kdf, Integer replay_size, byte[] master_salt, byte[] contextId, int maxUnfragmentedSize)
+			throws OSException {
 		this(master_secret, client, alg, sender_id, recipient_id, kdf, replay_size, master_salt, contextId,
-				maxUnfragmentedSize);
-		System.out.println("Appendix B.1 not supported currently");
+				maxUnfragmentedSize, false);
 	}
 
 	/**
@@ -226,7 +232,8 @@ public class OSCoreCtx {
 	 * @since 3.0 (added parameter maxUnfragmentedSize)
 	 */
 	public OSCoreCtx(byte[] master_secret, boolean client, AlgorithmID alg, byte[] sender_id, byte[] recipient_id,
-			AlgorithmID kdf, Integer replay_size, byte[] master_salt, byte[] contextId, int maxUnfragmentedSize) throws OSException {
+			AlgorithmID kdf, Integer replay_size, byte[] master_salt, byte[] contextId, int maxUnfragmentedSize,
+			boolean useAppendixB1) throws OSException {
 
 		if (alg == null) {
 			this.common_alg = AlgorithmID.AES_CCM_16_64_128;
@@ -378,6 +385,17 @@ public class OSCoreCtx {
 
 		// Initialize cipher object
 		initializeCipher(common_alg);
+
+		// Attempt to restore SSN from previous execution (Appendix B.1)
+		this.useAppB1 = useAppendixB1;
+		if (useAppB1) {
+			int resumeSsn = readSsn();
+			if (resumeSsn != -1) {
+				this.sender_seq = resumeSsn;
+				writeSsn();
+				LOGGER.info("Resuming from SSN: {}", resumeSsn);
+			}
+		}
 
 	}
 
@@ -800,6 +818,11 @@ public class OSCoreCtx {
 			LOGGER.error("Sequence number wrapped, get a new OSCore context");
 			throw new OSException("Sequence number wrapped");
 		}
+
+		if (useAppB1 && sender_seq % K == 0) {
+			writeSsn();
+		}
+
 		sender_seq++;
 	}
 
@@ -996,6 +1019,106 @@ public class OSCoreCtx {
 	// TODO: Remove?
 	protected GroupSenderCtx getSenderCtx() {
 		return null;
+	}
+
+	// Code for Appendix B.1
+
+	/**
+	 * Save SSN for resumption (Appendix B.1)
+	 */
+	private void writeSsn() {
+
+		String fileName = getSsnFilePath();
+
+		if (fileName == null) {
+			return;
+		}
+
+		// Create file and folder if it does not exist
+		File targetFile = new File(fileName);
+		File parent = targetFile.getParentFile();
+		parent.mkdirs();
+
+		// Write file content
+		try (PrintWriter writer = new PrintWriter(fileName, "UTF-8")) {
+			writer.println(String.valueOf(sender_seq));
+		} catch (FileNotFoundException | UnsupportedEncodingException e) {
+			LOGGER.error("Failed to write SSN for resumption to {}", fileName);
+		}
+
+	}
+
+	/**
+	 * Control the usage of Appendix B.1
+	 * 
+	 */
+	private final boolean useAppB1;
+
+	/**
+	 * Get filename to use for writing/reading SSN for resumption (Appendix B.1)
+	 * 
+	 * @return the path to the SSN file
+	 */
+	private String getSsnFilePath() {
+
+		// Build unique filename to use
+		String jarFile = System.getProperty("java.class.path");
+		if (jarFile.length() > 4) {
+			jarFile = jarFile.substring(0, jarFile.length() - 4);
+		}
+
+		String recipientId = toHex(recipient_id);
+		String senderId = toHex(sender_id);
+		String contextId = toHex(context_id);
+
+		String fileName;
+		if (jarFile.contains(":")) {
+			fileName = "." + senderId + "-" + recipientId + "-" + contextId;
+		} else {
+			fileName = "." + jarFile + "-" + senderId + "-" + recipientId + "-" + contextId;
+		}
+
+		return ".resume/" + fileName;
+	}
+
+	/**
+	 * Parameter K for Appendix B.1
+	 */
+	private static final int K = 10;
+
+	/**
+	 * Parameter F for Appendix B.1
+	 */
+	private static final int F = 2;
+
+	/**
+	 * Read SSN for resumption (Appendix B.1)
+	 * 
+	 * @return the SSN to resume from
+	 */
+	private int readSsn() {
+
+		String filePath = getSsnFilePath();
+
+		// Attempt to read SSN from file
+		int resumeSsn = -1;
+
+		if (filePath == null) {
+			return resumeSsn;
+		}
+
+		try (BufferedReader reader = new BufferedReader(new FileReader(filePath))) {
+			String line = reader.readLine();
+			resumeSsn = Integer.parseInt(line);
+		} catch (IOException e) {
+			// Failed to read from file
+			return resumeSsn;
+		} catch (NumberFormatException e) {
+			// File content is corrupted or unparseable
+			return resumeSsn;
+		}
+
+		return resumeSsn + K + F;
 	}
 
 }

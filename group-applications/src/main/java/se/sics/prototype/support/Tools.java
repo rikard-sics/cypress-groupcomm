@@ -157,7 +157,8 @@ public class Tools {
 	 * 
 	 * @return a Group OSCORE context generated from the Join response
 	 */
-	public static GroupCtx generateGroupOSCOREContext(CBORObject joinResponse, MultiKey clientKey, String groupName) {
+	public static GroupCtx generateGroupOSCOREContext(CBORObject joinResponse, MultiKey clientKey, String groupName,
+			boolean useAppendixB1) {
 
 		int replayWindow = 32;
 		byte[] gmPubKey = joinResponse.get(CBORObject.FromObject(GroupcommParameters.KDC_CRED)).GetByteString();
@@ -218,10 +219,8 @@ public class Tools {
 			commonCtx.setPairwiseModeResponses(true);
 			commonCtx.setUsePairwiseMode(true);
 		}
-		
-		// String groupName =
-		// keyMap.get(GroupOSCOREInputMaterialObjectParameters.)
-		// commonCtx.set
+
+		commonCtx.setUseAppendixB1(useAppendixB1);
 
 		try {
 			System.out.println("Adding Sender CTX for: " + Utils.toHexString(sid) + " "
