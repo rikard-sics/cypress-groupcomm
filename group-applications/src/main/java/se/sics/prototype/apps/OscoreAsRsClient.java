@@ -144,6 +144,9 @@ public class OscoreAsRsClient {
 	// Enable/disable pausing during execution (for demo)
 	static boolean pause = true;
 
+	// Time in seconds to wait before trying again, when joining the group failed
+	private static final int JOIN_RETRY_SECONDS = 30;
+
 	// Use the apps for deployment on Yggio staging server
 	static boolean yggio = false;
 
@@ -280,34 +283,6 @@ public class OscoreAsRsClient {
 		System.out.println("\tNetwork interface: " + networkInterface);
 		System.out.println("\tKey to AS: " + StringUtil.byteArray2Hex(keyToAS));
 
-		printPause(memberName, "Will now request Token from AS");
-
-		// Request Token from AS
-		Response responseFromAS = null;
-		try {
-			responseFromAS = requestToken(memberName, group, keyToAS);
-		} catch (Exception e) {
-			System.err.print("Token request procedure failed: ");
-			e.printStackTrace();
-		}
-
-		// Retry if Token was not provided
-		while (responseFromAS == null || responseFromAS.getPayload() == null || responseFromAS.getPayloadSize() == 0) {
-			System.err.println("No Token received from AS, retrying...");
-			try {
-				Thread.sleep(30 * 1000);
-				responseFromAS = requestToken(memberName, group, keyToAS);
-			} catch (Exception e) {
-				System.err.println("Token request retry failed");
-			}
-		}
-
-		printPause(memberName, "Will now post Token to Group Manager and perform group joining");
-
-		// Wait for Group Manager to become available
-		Tools.waitForGm(GM_HOST, GM_PORT);
-		System.out.println("Proceeding to post Token to GM.");
-
 		// Get OneKey representation of this member's public/private key
 		OneKey cKeyPair = new MultiKey(KeyStorage.memberCcs.get(memberName),
 				KeyStorage.memberPrivateKeys.get(memberName)).getCoseKey();
@@ -315,14 +290,44 @@ public class OscoreAsRsClient {
 		// Get byte array of this member's CCS
 		byte[] memberCcs = KeyStorage.memberCcs.get(memberName);
 
-		// Post Token to GM and perform Group joining
+		// Request a Token from the AS, post it to the GM and join the group.
+		// If the joining fails, start over with a new Token after a while.
+		// This covers e.g. that the group does not exist yet at the GM.
 		GroupCtx derivedCtx = null;
-		try {
-			derivedCtx = testSuccessGroupOSCOREMultipleRoles(memberName, group, GM_HOST, GM_PORT, db, cKeyPair,
-					responseFromAS, memberCcs);
-		} catch (Exception e1) {
-			System.err.println("Failed Token post and Joining");
-			e1.printStackTrace();
+		boolean firstAttempt = true;
+		while (derivedCtx == null) {
+			if (firstAttempt) {
+				printPause(memberName, "Will now request Token from AS");
+			} else {
+				System.err.println("Failed to join the group, retrying in " + JOIN_RETRY_SECONDS + " seconds...");
+				try {
+					Thread.sleep(JOIN_RETRY_SECONDS * 1000);
+				} catch (InterruptedException e) {
+					System.err.println("Failed to sleep before retrying to join");
+					e.printStackTrace();
+				}
+			}
+
+			// Request Token from AS
+			Response responseFromAS = requestTokenUntilReceived(memberName, group, keyToAS);
+
+			if (firstAttempt) {
+				printPause(memberName, "Will now post Token to Group Manager and perform group joining");
+			}
+			firstAttempt = false;
+
+			// Wait for Group Manager to become available
+			Tools.waitForGm(GM_HOST, GM_PORT);
+			System.out.println("Proceeding to post Token to GM.");
+
+			// Post Token to GM and perform Group joining
+			try {
+				derivedCtx = testSuccessGroupOSCOREMultipleRoles(memberName, group, GM_HOST, GM_PORT, db, cKeyPair,
+						responseFromAS, memberCcs);
+			} catch (Exception | AssertionError e1) {
+				System.err.println("Failed Token post and Joining");
+				e1.printStackTrace();
+			}
 		}
 
 		// Now start the Group OSCORE Client or Server application with the
@@ -345,6 +350,40 @@ public class OscoreAsRsClient {
 			System.err.print("Starting Group OSCORE applications: ");
 			e.printStackTrace();
 		}
+	}
+
+	/**
+	 * Request a Token from the AS. If no Token is received, the request is
+	 * repeated until one is.
+	 * 
+	 * @param memberName name of client/server peer
+	 * @param group to request token for
+	 * @param keyToAS key shared with the AS
+	 * @return the CoAP response from the AS, containing the Token
+	 */
+	private static Response requestTokenUntilReceived(String memberName, String group, byte[] keyToAS) {
+
+		// Request Token from AS
+		Response responseFromAS = null;
+		try {
+			responseFromAS = requestToken(memberName, group, keyToAS);
+		} catch (Exception e) {
+			System.err.print("Token request procedure failed: ");
+			e.printStackTrace();
+		}
+
+		// Retry if Token was not provided
+		while (responseFromAS == null || responseFromAS.getPayload() == null || responseFromAS.getPayloadSize() == 0) {
+			System.err.println("No Token received from AS, retrying...");
+			try {
+				Thread.sleep(30 * 1000);
+				responseFromAS = requestToken(memberName, group, keyToAS);
+			} catch (Exception e) {
+				System.err.println("Token request retry failed");
+			}
+		}
+
+		return responseFromAS;
 	}
 
 	/**
