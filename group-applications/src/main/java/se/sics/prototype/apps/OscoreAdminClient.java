@@ -358,63 +358,72 @@ public class OscoreAdminClient {
 		CoapResponse adminRes = c.advanced(adminReq);
 		System.out.println(Utils.prettyPrint(adminRes));
 
+		// Groups that already exist at the GM are not created again
+		CoapResponse groupList = adminRes;
+		CBORObject requestPayloadCbor;
+		CBORObject responsePayloadCbor;
+
 		// === Send a POST request to /manage to create the first group ====
 
 		System.out.println();
-		printPause(memberName, "Send a POST request to /manage to create the first group (g1)");
+		if (groupExists(groupList, KeyStorage.newGroupName1)) {
+			System.out.println("Group " + KeyStorage.newGroupName1 + " already exists at the GM. Not creating it.");
+		} else {
+			printPause(memberName, "Send a POST request to /manage to create the first group (g1)");
 
-		c = OSCOREProfileRequests.getClient(new InetSocketAddress(
-				"coap://" + rsAddr + ":" + portNumberRSnosec + "/" + groupCollectionResourcePath, GM_PORT), ctxDB);
+			c = OSCOREProfileRequests.getClient(new InetSocketAddress(
+					"coap://" + rsAddr + ":" + portNumberRSnosec + "/" + groupCollectionResourcePath, GM_PORT), ctxDB);
 
-		adminReq = new Request(CoAP.Code.POST);
-		adminReq.getOptions().setOscore(new byte[0]);
-		adminReq.getOptions().setContentFormat(Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-		CBORObject requestPayloadCbor = CBORObject.NewMap();
+			adminReq = new Request(CoAP.Code.POST);
+			adminReq.getOptions().setOscore(new byte[0]);
+			adminReq.getOptions().setContentFormat(Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
+			requestPayloadCbor = CBORObject.NewMap();
 
-		//
-		requestPayloadCbor.Add(GroupcommParameters.GROUP_NAME, CBORObject.FromObject(KeyStorage.newGroupName1));
-		requestPayloadCbor.Add(GroupcommParameters.ACTIVE, CBORObject.True);
+			//
+			requestPayloadCbor.Add(GroupcommParameters.GROUP_NAME, CBORObject.FromObject(KeyStorage.newGroupName1));
+			requestPayloadCbor.Add(GroupcommParameters.ACTIVE, CBORObject.True);
 
-		requestPayloadCbor.Add(GroupcommParameters.GROUP_MODE, CBORObject.FromObject(true));
-		requestPayloadCbor.Add(GroupcommParameters.PAIRWISE_MODE, CBORObject.FromObject(true));
+			requestPayloadCbor.Add(GroupcommParameters.GROUP_MODE, CBORObject.FromObject(true));
+			requestPayloadCbor.Add(GroupcommParameters.PAIRWISE_MODE, CBORObject.FromObject(true));
 
-		requestPayloadCbor.Add(GroupcommParameters.HKDF, AlgorithmID.HMAC_SHA_256.AsCBOR());
-		requestPayloadCbor.Add(GroupcommParameters.SIGN_ALG, AlgorithmID.ECDSA_256.AsCBOR());
-		requestPayloadCbor.Add(GroupcommParameters.GP_ENC_ALG, AlgorithmID.AES_CCM_16_64_128.AsCBOR());
-		requestPayloadCbor.Add(GroupcommParameters.ECDH_ALG, AlgorithmID.ECDH_SS_HKDF_256.AsCBOR());
+			requestPayloadCbor.Add(GroupcommParameters.HKDF, AlgorithmID.HMAC_SHA_256.AsCBOR());
+			requestPayloadCbor.Add(GroupcommParameters.SIGN_ALG, AlgorithmID.ECDSA_256.AsCBOR());
+			requestPayloadCbor.Add(GroupcommParameters.GP_ENC_ALG, AlgorithmID.AES_CCM_16_64_128.AsCBOR());
+			requestPayloadCbor.Add(GroupcommParameters.ECDH_ALG, AlgorithmID.ECDH_SS_HKDF_256.AsCBOR());
 
-		requestPayloadCbor.Add(GroupcommParameters.GROUP_DESCRIPTION, CBORObject.FromObject("The first group."));
-		requestPayloadCbor.Add(GroupcommParameters.MAX_STALE_SETS, CBORObject.FromObject(5));
-		requestPayloadCbor.Add(GroupcommParameters.GID_REUSE, CBORObject.FromObject(false));
+			requestPayloadCbor.Add(GroupcommParameters.GROUP_DESCRIPTION, CBORObject.FromObject("The first group."));
+			requestPayloadCbor.Add(GroupcommParameters.MAX_STALE_SETS, CBORObject.FromObject(5));
+			requestPayloadCbor.Add(GroupcommParameters.GID_REUSE, CBORObject.FromObject(false));
 
-		requestPayloadCbor.Add(GroupcommParameters.AS_URI,
-				CBORObject.FromObject("coap://" + AS_HOST + ":" + AS_PORT + "/token"));
+			requestPayloadCbor.Add(GroupcommParameters.AS_URI,
+					CBORObject.FromObject("coap://" + AS_HOST + ":" + AS_PORT + "/token"));
 
-		//
+			//
 
-		// System.out.println("Request payload to GM: " +
-		// Utils.toHexString(requestPayloadCbor.EncodeToBytes()));
-		adminReq.setPayload(requestPayloadCbor.EncodeToBytes());
+			// System.out.println("Request payload to GM: " +
+			// Utils.toHexString(requestPayloadCbor.EncodeToBytes()));
+			adminReq.setPayload(requestPayloadCbor.EncodeToBytes());
 
-		adminRes = c.advanced(adminReq);
-		printResponseFromRS(adminRes.advanced());
-		System.out.println("group-configuration resource at: " + adminRes.getOptions().getLocationPath());
+			adminRes = c.advanced(adminReq);
+			printResponseFromRS(adminRes.advanced());
+			System.out.println("group-configuration resource at: " + adminRes.getOptions().getLocationPath());
 
-		Assert.assertNotNull(adminRes);
-		Assert.assertEquals(ResponseCode.CREATED, adminRes.getCode());
-		Assert.assertNotNull(adminRes.getPayload());
+			Assert.assertNotNull(adminRes);
+			Assert.assertEquals(ResponseCode.CREATED, adminRes.getCode());
+			Assert.assertNotNull(adminRes.getPayload());
 
-		CBORObject responsePayloadCbor = CBORObject.DecodeFromBytes(adminRes.getPayload());
-		Assert.assertNotNull(responsePayloadCbor);
+			responsePayloadCbor = CBORObject.DecodeFromBytes(adminRes.getPayload());
+			Assert.assertNotNull(responsePayloadCbor);
 
-		Assert.assertEquals(CBORType.Map, responsePayloadCbor.getType());
-		System.out.println("Response code: " + adminRes.advanced().getCode());
-		if (adminRes.getOptions().hasContentFormat()) {
-			System.out.println("Response Content-Format: " + adminRes.getOptions().getContentFormat());
+			Assert.assertEquals(CBORType.Map, responsePayloadCbor.getType());
+			System.out.println("Response code: " + adminRes.advanced().getCode());
+			if (adminRes.getOptions().hasContentFormat()) {
+				System.out.println("Response Content-Format: " + adminRes.getOptions().getContentFormat());
+			}
+			System.out.println("Response payload:");
+			Util.prettyPrintCborMap(responsePayloadCbor);
+			Assert.assertEquals(3, responsePayloadCbor.size());
 		}
-		System.out.println("Response payload:");
-		Util.prettyPrintCborMap(responsePayloadCbor);
-		Assert.assertEquals(3, responsePayloadCbor.size());
 
 		// String createdGroupName =
 		// responsePayloadCbor.get(GroupcommParameters.GROUP_NAME).AsString();
@@ -424,61 +433,65 @@ public class OscoreAdminClient {
 		// === Send a POST request to /manage to create the second group ====
 
 		System.out.println();
-		printPause(memberName, "Send a POST request to /manage to create the second group (g2)");
+		if (groupExists(groupList, KeyStorage.newGroupName2)) {
+			System.out.println("Group " + KeyStorage.newGroupName2 + " already exists at the GM. Not creating it.");
+		} else {
+			printPause(memberName, "Send a POST request to /manage to create the second group (g2)");
 
-		c = OSCOREProfileRequests.getClient(new InetSocketAddress(
-				"coap://" + rsAddr + ":" + portNumberRSnosec + "/" + groupCollectionResourcePath, GM_PORT), ctxDB);
+			c = OSCOREProfileRequests.getClient(new InetSocketAddress(
+					"coap://" + rsAddr + ":" + portNumberRSnosec + "/" + groupCollectionResourcePath, GM_PORT), ctxDB);
 
-		adminReq = new Request(CoAP.Code.POST);
-		adminReq.getOptions().setOscore(new byte[0]);
-		adminReq.getOptions().setContentFormat(Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-		requestPayloadCbor = CBORObject.NewMap();
+			adminReq = new Request(CoAP.Code.POST);
+			adminReq.getOptions().setOscore(new byte[0]);
+			adminReq.getOptions().setContentFormat(Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
+			requestPayloadCbor = CBORObject.NewMap();
 
-		//
-		requestPayloadCbor.Add(GroupcommParameters.GROUP_NAME, CBORObject.FromObject(KeyStorage.newGroupName2));
-		requestPayloadCbor.Add(GroupcommParameters.ACTIVE, CBORObject.True);
+			//
+			requestPayloadCbor.Add(GroupcommParameters.GROUP_NAME, CBORObject.FromObject(KeyStorage.newGroupName2));
+			requestPayloadCbor.Add(GroupcommParameters.ACTIVE, CBORObject.True);
 
-		requestPayloadCbor.Add(GroupcommParameters.GROUP_MODE, CBORObject.FromObject(true));
-		requestPayloadCbor.Add(GroupcommParameters.PAIRWISE_MODE, CBORObject.FromObject(true));
+			requestPayloadCbor.Add(GroupcommParameters.GROUP_MODE, CBORObject.FromObject(true));
+			requestPayloadCbor.Add(GroupcommParameters.PAIRWISE_MODE, CBORObject.FromObject(true));
 
-		requestPayloadCbor.Add(GroupcommParameters.ALG, AlgorithmID.CHACHA20_POLY1305.AsCBOR());
+			requestPayloadCbor.Add(GroupcommParameters.ALG, AlgorithmID.CHACHA20_POLY1305.AsCBOR());
 
-		requestPayloadCbor.Add(GroupcommParameters.HKDF, AlgorithmID.HMAC_SHA_256.AsCBOR());
-		requestPayloadCbor.Add(GroupcommParameters.SIGN_ALG, AlgorithmID.EDDSA.AsCBOR());
-		requestPayloadCbor.Add(GroupcommParameters.GP_ENC_ALG, AlgorithmID.AES_CCM_16_64_128.AsCBOR());
-		requestPayloadCbor.Add(GroupcommParameters.ECDH_ALG, AlgorithmID.ECDH_SS_HKDF_256.AsCBOR());
+			requestPayloadCbor.Add(GroupcommParameters.HKDF, AlgorithmID.HMAC_SHA_256.AsCBOR());
+			requestPayloadCbor.Add(GroupcommParameters.SIGN_ALG, AlgorithmID.EDDSA.AsCBOR());
+			requestPayloadCbor.Add(GroupcommParameters.GP_ENC_ALG, AlgorithmID.AES_CCM_16_64_128.AsCBOR());
+			requestPayloadCbor.Add(GroupcommParameters.ECDH_ALG, AlgorithmID.ECDH_SS_HKDF_256.AsCBOR());
 
-		requestPayloadCbor.Add(GroupcommParameters.GROUP_DESCRIPTION, CBORObject.FromObject("The second group."));
-		requestPayloadCbor.Add(GroupcommParameters.MAX_STALE_SETS, CBORObject.FromObject(5));
-		requestPayloadCbor.Add(GroupcommParameters.GID_REUSE, CBORObject.FromObject(false));
-		requestPayloadCbor.Add(GroupcommParameters.DET_REQ, CBORObject.FromObject(false));
+			requestPayloadCbor.Add(GroupcommParameters.GROUP_DESCRIPTION, CBORObject.FromObject("The second group."));
+			requestPayloadCbor.Add(GroupcommParameters.MAX_STALE_SETS, CBORObject.FromObject(5));
+			requestPayloadCbor.Add(GroupcommParameters.GID_REUSE, CBORObject.FromObject(false));
+			requestPayloadCbor.Add(GroupcommParameters.DET_REQ, CBORObject.FromObject(false));
 
-		requestPayloadCbor.Add(GroupcommParameters.AS_URI,
-				CBORObject.FromObject("coap://" + AS_HOST + ":" + AS_PORT + "/token"));
+			requestPayloadCbor.Add(GroupcommParameters.AS_URI,
+					CBORObject.FromObject("coap://" + AS_HOST + ":" + AS_PORT + "/token"));
 
-		//
+			//
 
-		adminReq.setPayload(requestPayloadCbor.EncodeToBytes());
+			adminReq.setPayload(requestPayloadCbor.EncodeToBytes());
 
-		adminRes = c.advanced(adminReq);
-		printResponseFromRS(adminRes.advanced());
-		System.out.println("group-configuration resource at: " + adminRes.getOptions().getLocationPath());
+			adminRes = c.advanced(adminReq);
+			printResponseFromRS(adminRes.advanced());
+			System.out.println("group-configuration resource at: " + adminRes.getOptions().getLocationPath());
 
-		Assert.assertNotNull(adminRes);
-		Assert.assertEquals(ResponseCode.CREATED, adminRes.getCode());
-		Assert.assertNotNull(adminRes.getPayload());
+			Assert.assertNotNull(adminRes);
+			Assert.assertEquals(ResponseCode.CREATED, adminRes.getCode());
+			Assert.assertNotNull(adminRes.getPayload());
 
-		responsePayloadCbor = CBORObject.DecodeFromBytes(adminRes.getPayload());
-		Assert.assertNotNull(responsePayloadCbor);
+			responsePayloadCbor = CBORObject.DecodeFromBytes(adminRes.getPayload());
+			Assert.assertNotNull(responsePayloadCbor);
 
-		Assert.assertEquals(CBORType.Map, responsePayloadCbor.getType());
-		System.out.println("Response code: " + adminRes.advanced().getCode());
-		if (adminRes.getOptions().hasContentFormat()) {
-			System.out.println("Response Content-Format: " + adminRes.getOptions().getContentFormat());
+			Assert.assertEquals(CBORType.Map, responsePayloadCbor.getType());
+			System.out.println("Response code: " + adminRes.advanced().getCode());
+			if (adminRes.getOptions().hasContentFormat()) {
+				System.out.println("Response Content-Format: " + adminRes.getOptions().getContentFormat());
+			}
+			System.out.println("Response payload:");
+			Util.prettyPrintCborMap(responsePayloadCbor);
+			Assert.assertEquals(3, responsePayloadCbor.size());
 		}
-		System.out.println("Response payload:");
-		Util.prettyPrintCborMap(responsePayloadCbor);
-		Assert.assertEquals(3, responsePayloadCbor.size());
 
 		// === Again retrieve list of existing groups
 
@@ -553,6 +566,20 @@ public class OscoreAdminClient {
 		Util.prettyPrintCborMap(responsePayloadCbor);
 
 		return true;
+	}
+
+	/**
+	 * Check if a group is in the list of groups retrieved from the GM.
+	 * 
+	 * @param groupList the response from the GM with the list of groups
+	 * @param groupName the name of the group to look for
+	 * @return true if the group is in the list
+	 */
+	private static boolean groupExists(CoapResponse groupList, String groupName) {
+		if (groupList == null || groupList.getPayload() == null) {
+			return false;
+		}
+		return groupList.getResponseText().contains("/" + groupCollectionResourcePath + "/" + groupName + ">");
 	}
 
 	/**
