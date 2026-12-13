@@ -590,6 +590,9 @@ public class OscoreAsServer {
 
 		/* --- End configure clients and servers --- */
 
+		// Continue the numbering of Access Tokens from the previous execution
+		DBHelper.restoreExiSequenceNumbers(db);
+
 		as = new OscoreAS(asName, db, pdp, time, asymmKey, "token", "introspect", port, null, false, (short) 1, true,
 				peerNamesToIdentities, peerIdentitiesToNames, myIdentities);
 

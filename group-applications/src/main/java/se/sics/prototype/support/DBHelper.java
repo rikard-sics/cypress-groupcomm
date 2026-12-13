@@ -32,6 +32,7 @@
 package se.sics.prototype.support;
 
 import se.sics.ace.AceException;
+import se.sics.ace.as.DBConnector;
 import se.sics.ace.coap.as.CoapDBConnector;
 import se.sics.ace.examples.MySQLDBAdapter;
 //import se.sics.ace.examples.PostgreSQLDBAdapter;
@@ -42,7 +43,12 @@ import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
 import java.net.URI;
+import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Helper class to set up databases for tests.
@@ -65,6 +71,12 @@ public class DBHelper {
 	private static String dbAdminPwd = null;
 	private static String dbHost = null;
 	private static String dbPort = null;
+
+	/**
+	 * The Exi Sequence Number of each Resource Server, as found in the
+	 * database left by the previous execution.
+	 */
+	private static Map<String, Integer> previousExiSequenceNumbers = new HashMap<>();
 
 	/**
 	 * Parse configuration settings for connection to the DB from string input
@@ -144,12 +156,62 @@ public class DBHelper {
 		// Set parameters for the DB.
 		dbAdapter.setParams(testUsername, testPassword, testDBName, dbUrl);
 
+		// Keep the Exi Sequence Numbers from the previous execution, before
+		// the database is wiped
+		previousExiSequenceNumbers = readExiSequenceNumbers();
+
 		// In case database and/or user already existed.
 		SQLConnector.wipeDatabase(dbAdapter, dbAdminUser, dbAdminPwd);
 
 		// Create the DB and user for the tests.
 		SQLConnector.createUser(dbAdapter, dbAdminUser, dbAdminPwd);
 		SQLConnector.createDB(dbAdapter, dbAdminUser, dbAdminPwd);
+	}
+
+	/**
+	 * Read the Exi Sequence Number of every Resource Server from the database
+	 * left by the previous execution, if there is one.
+	 * 
+	 * @return the Exi Sequence Numbers, indexed by the name of the Resource
+	 *         Server. Empty if there is no previous database.
+	 */
+	private static Map<String, Integer> readExiSequenceNumbers() {
+		Map<String, Integer> sequenceNumbers = new HashMap<>();
+		String query = "SELECT " + DBConnector.rsIdColumn + ", " + DBConnector.exiSeqNumColumn + " FROM "
+				+ DBConnector.rsTable + ";";
+
+		try (Connection conn = dbAdapter.getDBConnection();
+				Statement stmt = conn.createStatement();
+				ResultSet result = stmt.executeQuery(query)) {
+			while (result.next()) {
+				sequenceNumbers.put(result.getString(1), result.getInt(2));
+			}
+		} catch (SQLException e) {
+			// There is no database from a previous execution
+		}
+		return sequenceNumbers;
+	}
+
+	/**
+	 * Restore the Exi Sequence Numbers that the Resource Servers had in the
+	 * database of the previous execution. To be called when the Resource
+	 * Servers have been added to the new database.
+	 * 
+	 * The Exi Sequence Number is part of each Access Token. A Resource Server
+	 * only accepts an Access Token with a higher number than it has seen
+	 * before. Without this, a Resource Server that has kept running would
+	 * reject the Access Tokens issued after a restart of the AS.
+	 * 
+	 * @param db the connector to the new database
+	 * @throws AceException on failure to update the database
+	 */
+	public static void restoreExiSequenceNumbers(DBConnector db) throws AceException {
+		for (Map.Entry<String, Integer> entry : previousExiSequenceNumbers.entrySet()) {
+			if (entry.getValue() > 0) {
+				db.saveExiSequenceNumber(entry.getValue(), entry.getKey());
+				System.out.println("Restored Exi Sequence Number " + entry.getValue() + " for " + entry.getKey());
+			}
+		}
 	}
 
 	/**
