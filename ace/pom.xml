@@ -13,19 +13,6 @@
 		<name>RISE Research Institutes of Sweden AB</name>
 	</organization>
 	<repositories>
-		<repository>
-			<id>wso2-nexus</id>
-			<url>https://maven.wso2.org/nexus/content/repositories/releases</url>
-		</repository>
-		<repository>
-			<id>repo.eclipse.org</id>
-			<name>Californium Repository</name>
-			<url>https://repo.eclipse.org/content/repositories/californium/</url>
-		</repository>
-		<repository> <!-- Rikard: Added this -->
-			<id>wso2-public</id>
-			<url>https://maven.wso2.org/nexus/content/groups/wso2-public/</url>
-		</repository>
 		<repository> <!-- Rikard: Added this -->
 			<id>central</id>
 			<url>https://repo1.maven.org/maven2/</url>
