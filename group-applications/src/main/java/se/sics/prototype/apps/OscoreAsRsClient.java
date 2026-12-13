@@ -39,11 +39,13 @@ import java.net.URISyntaxException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.SecureRandom;
+import java.security.Security;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.eclipse.californium.core.CoapClient;
 import org.eclipse.californium.core.CoapResponse;
 import org.eclipse.californium.core.coap.CoAP;
@@ -166,6 +168,11 @@ public class OscoreAsRsClient {
 		// install needed cryptography providers
 		try {
 			org.eclipse.californium.oscore.InstallCryptoProviders.installProvider();
+			// Needed for ChaCha20-Poly1305 on Java 8. Has to be done before
+			// the first OSCORE context is created.
+			if (Security.getProvider("BC") == null) {
+				Security.addProvider(new BouncyCastleProvider());
+			}
 		} catch (Exception e) {
 			System.err.println("Failed to install cryptography providers.");
 			e.printStackTrace();
