@@ -261,6 +261,8 @@ public class GroupOscoreClient {
 				client.setURI(requestURI);
 			} else {
 				multicastRequest.getOptions().setOscore(OptionEncoder.set(true, unicastURI, targetRid));
+				// Pairwise requests are always sent to this fixed address, which
+				// is a placeholder for the server in a specific setup
 				client.setURI("coap://192.168.0.44:4683/toggle");
 			}
 		}
