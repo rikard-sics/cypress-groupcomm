@@ -24,6 +24,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.util.Random;
+import java.util.concurrent.TimeUnit;
 
 import org.eclipse.californium.core.CoapResource;
 import org.eclipse.californium.core.CoapServer;
@@ -33,6 +34,7 @@ import org.eclipse.californium.core.coap.Response;
 import org.eclipse.californium.core.coap.CoAP.ResponseCode;
 import org.eclipse.californium.core.coap.CoAP.Type;
 import org.eclipse.californium.core.coap.MediaTypeRegistry;
+import org.eclipse.californium.core.config.CoapConfig;
 import org.eclipse.californium.core.network.CoapEndpoint;
 import org.eclipse.californium.core.network.Endpoint;
 import org.eclipse.californium.core.server.resources.CoapExchange;
@@ -103,6 +105,14 @@ public class GroupOscoreServer {
 	 */
 	private final static HashMapCtxDB db = new HashMapCtxDB();
 
+	/**
+	 * Maximum time in seconds that the response to a multicast request is
+	 * delayed. The actual delay is picked at random for every response, to
+	 * spread the responses from the servers in the group. Set here, since the
+	 * default is 5 seconds.
+	 */
+	private static final int MAX_LEISURE_SECONDS = 1;
+
 	private final static String uriLocal = "coap://localhost";
 
 	private static Random random;
@@ -149,6 +159,7 @@ public class GroupOscoreServer {
 		random = new Random();
 
 		Configuration config = Configuration.getStandard();
+		config.set(CoapConfig.LEISURE, MAX_LEISURE_SECONDS, TimeUnit.SECONDS);
 		CoapServer server = new CoapServer(config);
 		createEndpoints(server, respondPort, listenPort, config, multicastIP);
 		Endpoint serverEndpoint = server.getEndpoint(listenPort);

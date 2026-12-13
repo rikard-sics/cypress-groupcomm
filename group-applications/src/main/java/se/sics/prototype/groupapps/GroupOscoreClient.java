@@ -74,7 +74,7 @@ public class GroupOscoreClient {
 	/**
 	 * Time to wait for replies to the multicast request
 	 */
-	private static final int HANDLER_TIMEOUT = 2000;
+	private static final int HANDLER_TIMEOUT = 2500;
 
 	/**
 	 * Whether to use OSCORE or not.
