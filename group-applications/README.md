@@ -1,6 +1,6 @@
 **Codebase for CYPRESS including applications using OSCORE, Group OSCORE, ACE and Group Joining.**
 
-To setup and run the provided applications, follow the steps below. This will start 3 clients and 1 server in one group, and 3 clients and 1 server in another group. The servers and clients all start by first requesting an ACE Token from the Authorization Server, then posting it to the Group Manager and performing the group join procedure. After that they are ready to securely communicate with Group OSCORE in the group.  
+To setup and run the provided applications, follow the steps below. This will start 3 servers and 1 client in one group, and 3 servers and 1 client in another group. The servers and clients all start by first requesting an ACE Token from the Authorization Server, then posting it to the Group Manager and performing the group join procedure. After that they are ready to securely communicate with Group OSCORE in the group.  
 
 **Start the Group Manager**  
 OscoreRsServer
@@ -27,17 +27,35 @@ OscoreAsRsClient -name Client2
 
 **Full list of command line parameters:**  
 The following is the full list of command line parameters supported by the OscoreAsRsClient application:  
-*Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -help ]*
+*Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -pause true|false ] [ -yggio true|false ] [ -interface Name ] [ -ip Address ] [ -help ]*
 - *-name*: Name/Role of this peer
 - *-gm*: Group Manager base URI
 - *-as*: Authorization Server base URI
 - *-delay*: - Delay in seconds before starting
+- *-pause*: - Enable pausing during execution, for demonstrations (default: true)
+- *-yggio*: - Run in Yggio mode, see below (default: false)
+- *-interface*: - Name of the network interface to use for multicast listening (default: picked automatically). Used by the servers in Yggio mode.
+- *-ip*: - IP address to bind to for multicast sending (default: picked automatically). Used by the clients in Yggio mode.
 - *-help*: - Print help
 
 If the Group Manager or Authorization Server are running on a different host, the options *-gm* and *-as* can be used.  
 
 Furthermore, the OscoreAsServer supports the *-db* parameter to indicate a connection string for the database.  
 Example: "mysql://root:password@localhost:3306"  
+
+**Pausing**  
+With pausing enabled, Client2 and the OscoreAdminClient stop before each step and wait for ENTER to be pressed. Start them with *-pause false* to let them run without stopping. The OscoreAdminClient also supports the *-gm*, *-as*, *-delay* and *-help* parameters.  
+
+**Yggio mode**  
+Started with *-yggio true*, the servers and clients exchange simulated sensor values instead of taking commands from command line input, and the values are published to Yggio:  
+- Server1, Server2 and Server3 provide temperature and CO2 values. Server4, Server5 and Server6 provide humidity and air pressure values.
+- Every 2 minutes, each client sends a request to the servers in its group. Every response is published over MQTT to the Yggio staging server.
+- The published message is the response from the server, with the response time and payload size added.
+- The clients read the MQTT password from the file *mqttpw.txt*, in the folder they are started from.
+
+Example:  
+OscoreAsRsClient -name Server1 -yggio true -interface eth0  
+OscoreAsRsClient -name Client1 -yggio true -ip 192.168.0.10  
 
 **Relevant documentation**  
 https://datatracker.ietf.org/doc/rfc8613/  

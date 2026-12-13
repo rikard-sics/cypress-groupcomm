@@ -110,6 +110,7 @@ https://www.andreafortuna.org/2016/06/08/java-tips-how-to-fix-the-invalidkeyexce
     - OscoreRsServer: Group Manager (ACE Resource Server)
     - OscoreAsRsClient: Group OSCORE Server/Client which will join the group(s)
     - OscoreAdminClient: Administrator Client which will create and configure group(s)
+    - The Group OSCORE Servers/Clients can also be run in "Yggio mode" (see separate README)
     
       **See separate README under *group-applications/* for more detailed information**
 
