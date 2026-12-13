@@ -44,7 +44,7 @@ ACE library,se.sics.ace.oscore.rs.oscoreGroupManager,GroupOSCORESubResourceActiv
 ACE library,se.sics.ace.oscore.rs.oscoreGroupManager,GroupOSCOREGroupCollectionResource,3155,101,268,0,609,26,142,1,8,1
 ACE library,se.sics.ace.oscore.rs.oscoreGroupManager,GroupOSCORESubResourceNodename,779,0,52,0,187,0,30,0,4,0
 ACE library,se.sics.ace.oscore.rs.oscoreGroupManager,GroupOSCORESubResourceVerifData,318,23,26,0,74,5,14,1,1,1
-ACE library,se.sics.ace.oscore.rs.oscoreGroupManager,GroupOSCOREGroupMembershipResource,2273,32,234,0,533,8,120,1,2,1
+ACE library,se.sics.ace.oscore.rs.oscoreGroupManager,GroupOSCOREGroupMembershipResource,2286,32,236,0,536,8,121,1,2,1
 ACE library,se.sics.ace.oscore.rs.oscoreGroupManager,GroupOSCOREGroupConfigurationResource,2722,27,314,0,652,7,167,2,10,2
 ACE library,se.sics.ace.client,GetToken,191,28,36,4,48,8,23,2,4,1
 ACE library,se.sics.ace.rs,TokenRepository,751,1794,124,194,171,417,106,85,8,24

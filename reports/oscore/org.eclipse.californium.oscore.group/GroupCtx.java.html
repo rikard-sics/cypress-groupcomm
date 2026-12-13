@@ -85,8 +85,14 @@ public class GroupCtx {
 <span class="fc" id="L85">	boolean pairwiseModeResponses = false;</span>
 <span class="fc" id="L86">	boolean pairwiseModeRequests = false;</span>
 
+<span class="fc" id="L88">	private boolean useAppendixB1 = false;</span>
+
+	public void setUseAppendixB1(boolean useAppendixB1) {
+<span class="nc" id="L91">		this.useAppendixB1 = useAppendixB1;</span>
+<span class="nc" id="L92">	}</span>
+
 	// Map holding replay windows for long exchanges
-<span class="fc" id="L89">	public HashMap&lt;ByteId, ResponseReplayWindow&gt; longExchanges = new HashMap&lt;ByteId, ResponseReplayWindow&gt;();</span>
+<span class="fc" id="L95">	public HashMap&lt;ByteId, ResponseReplayWindow&gt; longExchanges = new HashMap&lt;ByteId, ResponseReplayWindow&gt;();</span>
 
 	/**
 	 * Construct a Group OSCORE context. Uses default value for authCredFmt and
@@ -103,10 +109,10 @@ public class GroupCtx {
 	public GroupCtx(byte[] masterSecret, byte[] masterSalt, AlgorithmID aeadAlg, AlgorithmID hkdfAlg, byte[] idContext,
 			AlgorithmID algSign, byte[] gmPublicKey) {
 
-<span class="fc" id="L106">		this(masterSecret, masterSalt, aeadAlg, hkdfAlg, idContext, algSign, aeadAlg, AlgorithmID.ECDH_SS_HKDF_256,</span>
+<span class="fc" id="L112">		this(masterSecret, masterSalt, aeadAlg, hkdfAlg, idContext, algSign, aeadAlg, AlgorithmID.ECDH_SS_HKDF_256,</span>
 				gmPublicKey, CRED_FORMAT.CCS);
 
-<span class="fc" id="L109">	}</span>
+<span class="fc" id="L115">	}</span>
 
 	/**
 	 * Construct a Group OSCORE context. Uses default value for authCredFmt.
@@ -124,9 +130,9 @@ public class GroupCtx {
 	public GroupCtx(byte[] masterSecret, byte[] masterSalt, AlgorithmID aeadAlg, AlgorithmID hkdfAlg, byte[] idContext,
 			AlgorithmID algSign, AlgorithmID algGroupEnc, AlgorithmID algKeyAgreement, byte[] gmPublicKey) {
 
-<span class="fc" id="L127">		this(masterSecret, masterSalt, aeadAlg, hkdfAlg, idContext, algSign, algGroupEnc, algKeyAgreement, gmPublicKey,</span>
+<span class="fc" id="L133">		this(masterSecret, masterSalt, aeadAlg, hkdfAlg, idContext, algSign, algGroupEnc, algKeyAgreement, gmPublicKey,</span>
 				CRED_FORMAT.CCS);
-<span class="fc" id="L129">	}</span>
+<span class="fc" id="L135">	}</span>
 
 	/**
 	 * Construct a Group OSCORE context.
@@ -144,22 +150,22 @@ public class GroupCtx {
 	 */
 	public GroupCtx(byte[] masterSecret, byte[] masterSalt, AlgorithmID aeadAlg, AlgorithmID hkdfAlg, byte[] idContext,
 			AlgorithmID algSign, AlgorithmID algGroupEnc, AlgorithmID algKeyAgreement, byte[] gmPublicKey,
-<span class="fc" id="L147">			CRED_FORMAT authCredFmt) {</span>
+<span class="fc" id="L153">			CRED_FORMAT authCredFmt) {</span>
 
-<span class="fc" id="L149">		this.masterSecret = masterSecret;</span>
-<span class="fc" id="L150">		this.masterSalt = masterSalt;</span>
-<span class="fc" id="L151">		this.aeadAlg = aeadAlg;</span>
-<span class="fc" id="L152">		this.hkdfAlg = hkdfAlg;</span>
-<span class="fc" id="L153">		this.idContext = idContext;</span>
-<span class="fc" id="L154">		this.algSign = algSign;</span>
-<span class="fc" id="L155">		this.gmPublicKey = gmPublicKey;</span>
-<span class="fc" id="L156">		this.algGroupEnc = algGroupEnc;</span>
-<span class="fc" id="L157">		this.algKeyAgreement = algKeyAgreement;</span>
-<span class="fc" id="L158">		this.authCredFmt = authCredFmt;</span>
+<span class="fc" id="L155">		this.masterSecret = masterSecret;</span>
+<span class="fc" id="L156">		this.masterSalt = masterSalt;</span>
+<span class="fc" id="L157">		this.aeadAlg = aeadAlg;</span>
+<span class="fc" id="L158">		this.hkdfAlg = hkdfAlg;</span>
+<span class="fc" id="L159">		this.idContext = idContext;</span>
+<span class="fc" id="L160">		this.algSign = algSign;</span>
+<span class="fc" id="L161">		this.gmPublicKey = gmPublicKey;</span>
+<span class="fc" id="L162">		this.algGroupEnc = algGroupEnc;</span>
+<span class="fc" id="L163">		this.algKeyAgreement = algKeyAgreement;</span>
+<span class="fc" id="L164">		this.authCredFmt = authCredFmt;</span>
 
-<span class="fc" id="L160">		recipientCtxMap = new HashMap&lt;ByteId, GroupRecipientCtx&gt;();</span>
-<span class="fc" id="L161">		publicKeysMap = new HashMap&lt;ByteId, OneKey&gt;();</span>
-<span class="fc" id="L162">	}</span>
+<span class="fc" id="L166">		recipientCtxMap = new HashMap&lt;ByteId, GroupRecipientCtx&gt;();</span>
+<span class="fc" id="L167">		publicKeysMap = new HashMap&lt;ByteId, OneKey&gt;();</span>
+<span class="fc" id="L168">	}</span>
 
 
 	/**
@@ -171,14 +177,14 @@ public class GroupCtx {
 	 * @throws OSException
 	 */
 	public void addRecipientCtx(byte[] recipientId, int replayWindow, OneKey otherEndpointPubKey) throws OSException {
-<span class="fc" id="L174">		GroupRecipientCtx recipientCtx = new GroupRecipientCtx(masterSecret, false, aeadAlg, null, recipientId, hkdfAlg,</span>
-<span class="fc" id="L175">				replayWindow, masterSalt, idContext, otherEndpointPubKey, null, this);</span>
+<span class="fc" id="L180">		GroupRecipientCtx recipientCtx = new GroupRecipientCtx(masterSecret, false, aeadAlg, null, recipientId, hkdfAlg,</span>
+<span class="fc" id="L181">				replayWindow, masterSalt, idContext, otherEndpointPubKey, null, this);</span>
 
-<span class="fc" id="L177">		recipientCtx.setCommonIV(deriveCommonIv());</span>
+<span class="fc" id="L183">		recipientCtx.setCommonIV(deriveCommonIv());</span>
 
-<span class="fc" id="L179">		recipientCtxMap.put(new ByteId(recipientId), recipientCtx);</span>
+<span class="fc" id="L185">		recipientCtxMap.put(new ByteId(recipientId), recipientCtx);</span>
 
-<span class="fc" id="L181">	}</span>
+<span class="fc" id="L187">	}</span>
 
 	/**
 	 * Add a sender context.
@@ -189,17 +195,17 @@ public class GroupCtx {
 	 */
 	public void addSenderCtx(byte[] senderId, OneKey ownPrivateKey) throws OSException {
 
-<span class="pc bpc" id="L192" title="1 of 2 branches missed.">		if (senderCtx != null) {</span>
-<span class="nc" id="L193">			throw new OSException(&quot;Cannot add more than one Sender Context.&quot;);</span>
+<span class="pc bpc" id="L198" title="1 of 2 branches missed.">		if (senderCtx != null) {</span>
+<span class="nc" id="L199">			throw new OSException(&quot;Cannot add more than one Sender Context.&quot;);</span>
 		}
 
-<span class="fc" id="L196">		GroupSenderCtx senderCtx = new GroupSenderCtx(masterSecret, false, aeadAlg, senderId, null, hkdfAlg, 0,</span>
-				masterSalt, idContext, ownPrivateKey, null, this);
-<span class="fc" id="L198">		senderCtx.setCommonIV(deriveCommonIv());</span>
-<span class="fc" id="L199">		this.senderCtx = senderCtx;</span>
+<span class="fc" id="L202">		GroupSenderCtx senderCtx = new GroupSenderCtx(masterSecret, false, aeadAlg, senderId, null, hkdfAlg, 0,</span>
+				masterSalt, idContext, ownPrivateKey, null, this, useAppendixB1);
+<span class="fc" id="L204">		senderCtx.setCommonIV(deriveCommonIv());</span>
+<span class="fc" id="L205">		this.senderCtx = senderCtx;</span>
 
-<span class="fc" id="L201">		this.signatureEncryptionKey = deriveSignatureEncryptionKey();</span>
-<span class="fc" id="L202">	}</span>
+<span class="fc" id="L207">		this.signatureEncryptionKey = deriveSignatureEncryptionKey();</span>
+<span class="fc" id="L208">	}</span>
 
 	//
 	/**
@@ -213,18 +219,18 @@ public class GroupCtx {
 	public void addRecipientCtxCcs(byte[] recipientId, int replayWindow, MultiKey otherEndpointPubKey)
 			throws OSException {
 		GroupRecipientCtx recipientCtx;
-<span class="fc bfc" id="L216" title="All 2 branches covered.">		if (otherEndpointPubKey != null) {</span>
-<span class="fc" id="L217">			recipientCtx = new GroupRecipientCtx(masterSecret, false, aeadAlg, null, recipientId, hkdfAlg, replayWindow,</span>
-<span class="fc" id="L218">					masterSalt, idContext, otherEndpointPubKey.getCoseKey(), otherEndpointPubKey.getRawKey(), this);</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">		if (otherEndpointPubKey != null) {</span>
+<span class="fc" id="L223">			recipientCtx = new GroupRecipientCtx(masterSecret, false, aeadAlg, null, recipientId, hkdfAlg, replayWindow,</span>
+<span class="fc" id="L224">					masterSalt, idContext, otherEndpointPubKey.getCoseKey(), otherEndpointPubKey.getRawKey(), this);</span>
 		} else {
-<span class="fc" id="L220">			recipientCtx = new GroupRecipientCtx(masterSecret, false, aeadAlg, null, recipientId, hkdfAlg, replayWindow,</span>
+<span class="fc" id="L226">			recipientCtx = new GroupRecipientCtx(masterSecret, false, aeadAlg, null, recipientId, hkdfAlg, replayWindow,</span>
 					masterSalt, idContext, null, null, this);
 		}
-<span class="fc" id="L223">		recipientCtx.setCommonIV(deriveCommonIv());</span>
+<span class="fc" id="L229">		recipientCtx.setCommonIV(deriveCommonIv());</span>
 
-<span class="fc" id="L225">		recipientCtxMap.put(new ByteId(recipientId), recipientCtx);</span>
+<span class="fc" id="L231">		recipientCtxMap.put(new ByteId(recipientId), recipientCtx);</span>
 
-<span class="fc" id="L227">	}</span>
+<span class="fc" id="L233">	}</span>
 
 	/**
 	 * Add a sender context with (U)CCS.
@@ -235,17 +241,17 @@ public class GroupCtx {
 	 */
 	public void addSenderCtxCcs(byte[] senderId, MultiKey ownPrivateKey) throws OSException {
 
-<span class="pc bpc" id="L238" title="1 of 2 branches missed.">		if (senderCtx != null) {</span>
-<span class="nc" id="L239">			throw new OSException(&quot;Cannot add more than one Sender Context.&quot;);</span>
+<span class="pc bpc" id="L244" title="1 of 2 branches missed.">		if (senderCtx != null) {</span>
+<span class="nc" id="L245">			throw new OSException(&quot;Cannot add more than one Sender Context.&quot;);</span>
 		}
 
-<span class="fc" id="L242">		GroupSenderCtx senderCtx = new GroupSenderCtx(masterSecret, false, aeadAlg, senderId, null, hkdfAlg, 0,</span>
-<span class="fc" id="L243">				masterSalt, idContext, ownPrivateKey.getCoseKey(), ownPrivateKey.getRawKey(), this);</span>
-<span class="fc" id="L244">		senderCtx.setCommonIV(deriveCommonIv());</span>
-<span class="fc" id="L245">		this.senderCtx = senderCtx;</span>
+<span class="fc" id="L248">		GroupSenderCtx senderCtx = new GroupSenderCtx(masterSecret, false, aeadAlg, senderId, null, hkdfAlg, 0,</span>
+<span class="fc" id="L249">				masterSalt, idContext, ownPrivateKey.getCoseKey(), ownPrivateKey.getRawKey(), this, useAppendixB1);</span>
+<span class="fc" id="L250">		senderCtx.setCommonIV(deriveCommonIv());</span>
+<span class="fc" id="L251">		this.senderCtx = senderCtx;</span>
 
-<span class="fc" id="L247">		this.signatureEncryptionKey = deriveSignatureEncryptionKey();</span>
-<span class="fc" id="L248">	}</span>
+<span class="fc" id="L253">		this.signatureEncryptionKey = deriveSignatureEncryptionKey();</span>
+<span class="fc" id="L254">	}</span>
 	//
 
 	/**
@@ -254,7 +260,7 @@ public class GroupCtx {
 	 * @return the public key for the GM for this context
 	 */
 	public byte[] getGmPublicKey() {
-<span class="fc" id="L257">		return gmPublicKey;</span>
+<span class="fc" id="L263">		return gmPublicKey;</span>
 	}
 
 
@@ -264,7 +270,7 @@ public class GroupCtx {
 	 * @return the recipient contexts
 	 */
 	public HashMap&lt;ByteId, GroupRecipientCtx&gt; getRecipientContexts() {
-<span class="fc" id="L267">		return recipientCtxMap;</span>
+<span class="fc" id="L273">		return recipientCtxMap;</span>
 	}
 
 	/**
@@ -274,20 +280,20 @@ public class GroupCtx {
 	 */
 
 	public GroupSenderCtx getSenderCtx() {
-<span class="fc" id="L277">		return senderCtx;</span>
+<span class="fc" id="L283">		return senderCtx;</span>
 	}
 
 	public int getCountersignatureLen() {
-<span class="pc bpc" id="L281" title="1 of 4 branches missed.">		switch (algSign) {</span>
+<span class="pc bpc" id="L287" title="1 of 4 branches missed.">		switch (algSign) {</span>
 		case EDDSA:
 		case ECDSA_256:
-<span class="fc" id="L284">			return 64;</span>
+<span class="fc" id="L290">			return 64;</span>
 		case ECDSA_384:
-<span class="fc" id="L286">			return 96;</span>
+<span class="fc" id="L292">			return 96;</span>
 		case ECDSA_512:
-<span class="fc" id="L288">			return 132; // Why 132 and not 128?</span>
+<span class="fc" id="L294">			return 132; // Why 132 and not 128?</span>
 		default:
-<span class="nc" id="L290">			throw new RuntimeException(&quot;Unsupported countersignature algorithm!&quot;);</span>
+<span class="nc" id="L296">			throw new RuntimeException(&quot;Unsupported countersignature algorithm!&quot;);</span>
 
 		}
 	}
@@ -301,15 +307,15 @@ public class GroupCtx {
 	 * @return the array countersign_alg_capab
 	 */
 	private int[] getCountersignAlgCapab(AlgorithmID alg) {
-<span class="nc bnc" id="L304" title="All 3 branches missed.">		switch (alg) {</span>
+<span class="nc bnc" id="L310" title="All 3 branches missed.">		switch (alg) {</span>
 		case EDDSA:
-<span class="nc" id="L306">			return new int[] { KeyKeys.KeyType_OKP.AsInt32() };</span>
+<span class="nc" id="L312">			return new int[] { KeyKeys.KeyType_OKP.AsInt32() };</span>
 		case ECDSA_256:
 		case ECDSA_384:
 		case ECDSA_512:
-<span class="nc" id="L310">			return new int[] { KeyKeys.KeyType_EC2.AsInt32() };</span>
+<span class="nc" id="L316">			return new int[] { KeyKeys.KeyType_EC2.AsInt32() };</span>
 		default:
-<span class="nc" id="L312">			return null;</span>
+<span class="nc" id="L318">			return null;</span>
 		}
 	}
 
@@ -322,17 +328,17 @@ public class GroupCtx {
 	 * @return the array countersign_key_type_capab
 	 */
 	private int[] getCountersignKeyTypeCapab(AlgorithmID alg) {
-<span class="nc bnc" id="L325" title="All 5 branches missed.">		switch (alg) {</span>
+<span class="nc bnc" id="L331" title="All 5 branches missed.">		switch (alg) {</span>
 		case EDDSA:
-<span class="nc" id="L327">			return new int[] { KeyKeys.KeyType_OKP.AsInt32(), KeyKeys.OKP_Ed25519.AsInt32() };</span>
+<span class="nc" id="L333">			return new int[] { KeyKeys.KeyType_OKP.AsInt32(), KeyKeys.OKP_Ed25519.AsInt32() };</span>
 		case ECDSA_256:
-<span class="nc" id="L329">			return new int[] { KeyKeys.KeyType_EC2.AsInt32(), KeyKeys.EC2_P256.AsInt32() };</span>
+<span class="nc" id="L335">			return new int[] { KeyKeys.KeyType_EC2.AsInt32(), KeyKeys.EC2_P256.AsInt32() };</span>
 		case ECDSA_384:
-<span class="nc" id="L331">			return new int[] { KeyKeys.KeyType_EC2.AsInt32(), KeyKeys.EC2_P384.AsInt32() };</span>
+<span class="nc" id="L337">			return new int[] { KeyKeys.KeyType_EC2.AsInt32(), KeyKeys.EC2_P384.AsInt32() };</span>
 		case ECDSA_512:
-<span class="nc" id="L333">			return new int[] { KeyKeys.KeyType_EC2.AsInt32(), KeyKeys.EC2_P521.AsInt32() };</span>
+<span class="nc" id="L339">			return new int[] { KeyKeys.KeyType_EC2.AsInt32(), KeyKeys.EC2_P521.AsInt32() };</span>
 		default:
-<span class="nc" id="L335">			return null;</span>
+<span class="nc" id="L341">			return null;</span>
 		}
 	}
 
@@ -344,8 +350,8 @@ public class GroupCtx {
 	 * @param publicKey the public key
 	 */
 	public void addPublicKeyForRID(byte[] rid, OneKey publicKey) {
-<span class="fc" id="L347">		publicKeysMap.put(new ByteId(rid), publicKey);</span>
-<span class="fc" id="L348">	}</span>
+<span class="fc" id="L353">		publicKeysMap.put(new ByteId(rid), publicKey);</span>
+<span class="fc" id="L354">	}</span>
 
 	/**
 	 * Get the public key added for a particular RID.
@@ -353,7 +359,7 @@ public class GroupCtx {
 	 * @param rid the RID
 	 */
 	OneKey getPublicKeyForRID(byte[] rid) {
-<span class="fc" id="L356">		return publicKeysMap.get(new ByteId(rid));</span>
+<span class="fc" id="L362">		return publicKeysMap.get(new ByteId(rid));</span>
 	}
 
 	/**
@@ -363,13 +369,13 @@ public class GroupCtx {
 	 * @param b Whether pairwise responses should be used
 	 */
 	public void setPairwiseModeResponses(boolean b) {
-<span class="fc" id="L366">		this.pairwiseModeResponses = b;</span>
-<span class="fc" id="L367">	}</span>
+<span class="fc" id="L372">		this.pairwiseModeResponses = b;</span>
+<span class="fc" id="L373">	}</span>
 
 	@Deprecated
 	void setPairwiseModeRequests(boolean b) {
-<span class="nc" id="L371">		this.pairwiseModeRequests = b;</span>
-<span class="nc" id="L372">	}</span>
+<span class="nc" id="L377">		this.pairwiseModeRequests = b;</span>
+<span class="nc" id="L378">	}</span>
 
 	/**
 	 * Enable or disable using including a Partial IV in responses.
@@ -377,8 +383,8 @@ public class GroupCtx {
 	 * @param b Whether responses should include a PIV
 	 */
 	public void setResponsesIncludePartialIV(boolean b) {
-<span class="fc" id="L380">		senderCtx.setResponsesIncludePartialIV(b);</span>
-<span class="fc" id="L381">	}</span>
+<span class="fc" id="L386">		senderCtx.setResponsesIncludePartialIV(b);</span>
+<span class="fc" id="L387">	}</span>
 
 	/**
 	 * Add this Group context to the context database. In essence it will its
@@ -392,56 +398,56 @@ public class GroupCtx {
 	public void addToDb(String uri, HashMapCtxDB db) throws OSException {
 
 		// Add the sender context and derive its pairwise keys
-<span class="pc bpc" id="L395" title="1 of 2 branches missed.">		if (usePairwiseMode) {</span>
-<span class="fc" id="L396">			senderCtx.derivePairwiseKeys();</span>
+<span class="pc bpc" id="L401" title="1 of 2 branches missed.">		if (usePairwiseMode) {</span>
+<span class="fc" id="L402">			senderCtx.derivePairwiseKeys();</span>
 		}
-<span class="fc" id="L398">		db.addContext(uri, senderCtx);</span>
+<span class="fc" id="L404">		db.addContext(uri, senderCtx);</span>
 
 		// Add the recipient contexts and derive their pairwise keys
-<span class="fc bfc" id="L401" title="All 2 branches covered.">		for (Entry&lt;ByteId, GroupRecipientCtx&gt; entry : recipientCtxMap.entrySet()) {</span>
-<span class="fc" id="L402">			GroupRecipientCtx recipientCtx = entry.getValue();</span>
+<span class="fc bfc" id="L407" title="All 2 branches covered.">		for (Entry&lt;ByteId, GroupRecipientCtx&gt; entry : recipientCtxMap.entrySet()) {</span>
+<span class="fc" id="L408">			GroupRecipientCtx recipientCtx = entry.getValue();</span>
 
-<span class="pc bpc" id="L404" title="1 of 2 branches missed.">			if (usePairwiseMode) {</span>
-<span class="fc" id="L405">				recipientCtx.derivePairwiseKey();</span>
+<span class="pc bpc" id="L410" title="1 of 2 branches missed.">			if (usePairwiseMode) {</span>
+<span class="fc" id="L411">				recipientCtx.derivePairwiseKey();</span>
 			}
 
-<span class="fc" id="L408">			db.addContext(recipientCtx);</span>
-<span class="fc" id="L409">		}</span>
+<span class="fc" id="L414">			db.addContext(recipientCtx);</span>
+<span class="fc" id="L415">		}</span>
 
-<span class="fc" id="L411">	}</span>
+<span class="fc" id="L417">	}</span>
 
 	// TODO: Merge with below?
 	byte[] deriveSignatureEncryptionKey() {
 
-<span class="fc" id="L416">		String digest = &quot;&quot;;</span>
-<span class="fc bfc" id="L417" title="All 2 branches covered.">		if (senderCtx.getKdf().toString().contains(&quot;SHA_256&quot;)) {</span>
-<span class="fc" id="L418">			digest = &quot;SHA256&quot;;</span>
-<span class="pc bpc" id="L419" title="1 of 2 branches missed.">		} else if (senderCtx.getKdf().toString().contains(&quot;SHA_512&quot;)) {</span>
-<span class="fc" id="L420">			digest = &quot;SHA512&quot;;</span>
+<span class="fc" id="L422">		String digest = &quot;&quot;;</span>
+<span class="fc bfc" id="L423" title="All 2 branches covered.">		if (senderCtx.getKdf().toString().contains(&quot;SHA_256&quot;)) {</span>
+<span class="fc" id="L424">			digest = &quot;SHA256&quot;;</span>
+<span class="pc bpc" id="L425" title="1 of 2 branches missed.">		} else if (senderCtx.getKdf().toString().contains(&quot;SHA_512&quot;)) {</span>
+<span class="fc" id="L426">			digest = &quot;SHA512&quot;;</span>
 		}
 
-<span class="fc" id="L423">		CBORObject info = CBORObject.NewArray();</span>
-<span class="fc" id="L424">		int keyLength = this.algGroupEnc.getKeySize() / 8;</span>
+<span class="fc" id="L429">		CBORObject info = CBORObject.NewArray();</span>
+<span class="fc" id="L430">		int keyLength = this.algGroupEnc.getKeySize() / 8;</span>
 
 		// Then derive the signature encryption key
-<span class="fc" id="L427">		info = CBORObject.NewArray();</span>
-<span class="fc" id="L428">		info.Add(Bytes.EMPTY);</span>
-<span class="fc" id="L429">		info.Add(this.idContext);</span>
+<span class="fc" id="L433">		info = CBORObject.NewArray();</span>
+<span class="fc" id="L434">		info.Add(Bytes.EMPTY);</span>
+<span class="fc" id="L435">		info.Add(this.idContext);</span>
 		// https://datatracker.ietf.org/doc/html/draft-ietf-core-oscore-groupcomm-17#section-2.1.6
-<span class="fc" id="L431">		info.Add(this.algGroupEnc.AsCBOR());</span>
-<span class="fc" id="L432">		info.Add(CBORObject.FromObject(&quot;SEKey&quot;));</span>
-<span class="fc" id="L433">		info.Add(keyLength);</span>
+<span class="fc" id="L437">		info.Add(this.algGroupEnc.AsCBOR());</span>
+<span class="fc" id="L438">		info.Add(CBORObject.FromObject(&quot;SEKey&quot;));</span>
+<span class="fc" id="L439">		info.Add(keyLength);</span>
 
-<span class="fc" id="L435">		byte[] signatureEncryptionKey = null;</span>
+<span class="fc" id="L441">		byte[] signatureEncryptionKey = null;</span>
 		try {
-<span class="fc" id="L437">			signatureEncryptionKey = OSCoreCtx.deriveKey(senderCtx.getMasterSecret(), senderCtx.getSalt(), keyLength,</span>
-<span class="fc" id="L438">					digest, info.EncodeToBytes());</span>
+<span class="fc" id="L443">			signatureEncryptionKey = OSCoreCtx.deriveKey(senderCtx.getMasterSecret(), senderCtx.getSalt(), keyLength,</span>
+<span class="fc" id="L444">					digest, info.EncodeToBytes());</span>
 
-<span class="nc" id="L440">		} catch (CoseException e) {</span>
-<span class="nc" id="L441">			System.err.println(e.getMessage());</span>
-<span class="fc" id="L442">		}</span>
+<span class="nc" id="L446">		} catch (CoseException e) {</span>
+<span class="nc" id="L447">			System.err.println(e.getMessage());</span>
+<span class="fc" id="L448">		}</span>
 
-<span class="fc" id="L444">		return signatureEncryptionKey;</span>
+<span class="fc" id="L450">		return signatureEncryptionKey;</span>
 	}
 
 	// TODO: Merge with below?
@@ -449,118 +455,118 @@ public class GroupCtx {
 			byte[] recipientPublicKeyRaw) {
 
 		// TODO: Move? See below also
-<span class="fc bfc" id="L452" title="All 4 branches covered.">		if (recipientPublicKey == null || senderCtx.getPrivateKey() == null) {</span>
-<span class="fc" id="L453">			return null;</span>
+<span class="fc bfc" id="L458" title="All 4 branches covered.">		if (recipientPublicKey == null || senderCtx.getPrivateKey() == null) {</span>
+<span class="fc" id="L459">			return null;</span>
 		}
 
-<span class="fc" id="L456">		String digest = &quot;&quot;;</span>
-<span class="fc bfc" id="L457" title="All 2 branches covered.">		if (senderCtx.getKdf().toString().contains(&quot;SHA_256&quot;)) {</span>
-<span class="fc" id="L458">			digest = &quot;SHA256&quot;;</span>
-<span class="pc bpc" id="L459" title="1 of 2 branches missed.">		} else if (senderCtx.getKdf().toString().contains(&quot;SHA_512&quot;)) {</span>
-<span class="fc" id="L460">			digest = &quot;SHA512&quot;;</span>
+<span class="fc" id="L462">		String digest = &quot;&quot;;</span>
+<span class="fc bfc" id="L463" title="All 2 branches covered.">		if (senderCtx.getKdf().toString().contains(&quot;SHA_256&quot;)) {</span>
+<span class="fc" id="L464">			digest = &quot;SHA256&quot;;</span>
+<span class="pc bpc" id="L465" title="1 of 2 branches missed.">		} else if (senderCtx.getKdf().toString().contains(&quot;SHA_512&quot;)) {</span>
+<span class="fc" id="L466">			digest = &quot;SHA512&quot;;</span>
 		}
 
-<span class="fc" id="L463">		CBORObject info = CBORObject.NewArray();</span>
-<span class="fc" id="L464">		int keyLength = this.aeadAlg.getKeySize() / 8;</span>
+<span class="fc" id="L469">		CBORObject info = CBORObject.NewArray();</span>
+<span class="fc" id="L470">		int keyLength = this.aeadAlg.getKeySize() / 8;</span>
 
-<span class="fc" id="L466">		byte[] sharedSecret = null;</span>
+<span class="fc" id="L472">		byte[] sharedSecret = null;</span>
 
-<span class="fc bfc" id="L468" title="All 2 branches covered.">		if (this.algSign == AlgorithmID.EDDSA) {</span>
-<span class="fc" id="L469">			sharedSecret = generateSharedSecretEdDSA(senderCtx.getPrivateKey(), recipientPublicKey);</span>
-<span class="pc bpc" id="L470" title="1 of 6 branches missed.">		} else if (this.algSign == AlgorithmID.ECDSA_256 || this.algSign == AlgorithmID.ECDSA_384</span>
+<span class="fc bfc" id="L474" title="All 2 branches covered.">		if (this.algSign == AlgorithmID.EDDSA) {</span>
+<span class="fc" id="L475">			sharedSecret = generateSharedSecretEdDSA(senderCtx.getPrivateKey(), recipientPublicKey);</span>
+<span class="pc bpc" id="L476" title="1 of 6 branches missed.">		} else if (this.algSign == AlgorithmID.ECDSA_256 || this.algSign == AlgorithmID.ECDSA_384</span>
 				|| this.algSign == AlgorithmID.ECDSA_512) {
-<span class="fc" id="L472">			sharedSecret = generateSharedSecretECDSA(senderCtx.getPrivateKey(), recipientPublicKey);</span>
+<span class="fc" id="L478">			sharedSecret = generateSharedSecretECDSA(senderCtx.getPrivateKey(), recipientPublicKey);</span>
 		} else {
-<span class="nc" id="L474">			System.err.println(&quot;Error: Unknown countersignature!&quot;);</span>
+<span class="nc" id="L480">			System.err.println(&quot;Error: Unknown countersignature!&quot;);</span>
 		}
 
 		// Then derive the pairwise sender key (for this recipient)
-<span class="fc" id="L478">		info = CBORObject.NewArray();</span>
-<span class="fc" id="L479">		info.Add(senderCtx.getSenderId());</span>
-<span class="fc" id="L480">		info.Add(this.idContext);</span>
-<span class="fc" id="L481">		info.Add(this.aeadAlg.AsCBOR());</span>
-<span class="fc" id="L482">		info.Add(CBORObject.FromObject(&quot;Key&quot;));</span>
-<span class="fc" id="L483">		info.Add(this.aeadAlg.getKeySize() / 8);</span>
+<span class="fc" id="L484">		info = CBORObject.NewArray();</span>
+<span class="fc" id="L485">		info.Add(senderCtx.getSenderId());</span>
+<span class="fc" id="L486">		info.Add(this.idContext);</span>
+<span class="fc" id="L487">		info.Add(this.aeadAlg.AsCBOR());</span>
+<span class="fc" id="L488">		info.Add(CBORObject.FromObject(&quot;Key&quot;));</span>
+<span class="fc" id="L489">		info.Add(this.aeadAlg.getKeySize() / 8);</span>
 
-<span class="fc" id="L485">		System.out.println(&quot;derivePairwiseSenderKey for Recipient ID: &quot; + StringUtil.byteArray2Hex(recipientId));</span>
-<span class="fc" id="L486">		System.out.println(&quot;sharedSecret: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
-<span class="fc" id="L487">		System.out.println(&quot;keysConcatenated: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
-<span class="fc" id="L488">		System.out.println(&quot;ikmSender: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
+<span class="fc" id="L491">		System.out.println(&quot;derivePairwiseSenderKey for Recipient ID: &quot; + StringUtil.byteArray2Hex(recipientId));</span>
+<span class="fc" id="L492">		System.out.println(&quot;sharedSecret: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
+<span class="fc" id="L493">		System.out.println(&quot;keysConcatenated: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
+<span class="fc" id="L494">		System.out.println(&quot;ikmSender: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
 
-<span class="fc" id="L490">		byte[] keysConcatenated = Bytes.concatenate(senderCtx.getPublicKeyRaw(), recipientPublicKeyRaw);</span>
-<span class="fc" id="L491">		byte[] ikmSender = Bytes.concatenate(keysConcatenated, sharedSecret);</span>
+<span class="fc" id="L496">		byte[] keysConcatenated = Bytes.concatenate(senderCtx.getPublicKeyRaw(), recipientPublicKeyRaw);</span>
+<span class="fc" id="L497">		byte[] ikmSender = Bytes.concatenate(keysConcatenated, sharedSecret);</span>
 
-<span class="fc" id="L493">		byte[] pairwiseSenderKey = null;</span>
+<span class="fc" id="L499">		byte[] pairwiseSenderKey = null;</span>
 		try {
-<span class="fc" id="L495">			pairwiseSenderKey = OSCoreCtx.deriveKey(ikmSender, senderCtx.getSenderKey(), keyLength, digest,</span>
-<span class="fc" id="L496">					info.EncodeToBytes());</span>
+<span class="fc" id="L501">			pairwiseSenderKey = OSCoreCtx.deriveKey(ikmSender, senderCtx.getSenderKey(), keyLength, digest,</span>
+<span class="fc" id="L502">					info.EncodeToBytes());</span>
 
-<span class="nc" id="L498">		} catch (CoseException e) {</span>
-<span class="nc" id="L499">			System.err.println(e.getMessage());</span>
-<span class="fc" id="L500">		}</span>
+<span class="nc" id="L504">		} catch (CoseException e) {</span>
+<span class="nc" id="L505">			System.err.println(e.getMessage());</span>
+<span class="fc" id="L506">		}</span>
 
-<span class="fc" id="L502">		System.out.println(&quot;pairwiseSenderKey: &quot; + StringUtil.byteArray2HexString(pairwiseSenderKey));</span>
+<span class="fc" id="L508">		System.out.println(&quot;pairwiseSenderKey: &quot; + StringUtil.byteArray2HexString(pairwiseSenderKey));</span>
 
-<span class="fc" id="L504">		return pairwiseSenderKey;</span>
+<span class="fc" id="L510">		return pairwiseSenderKey;</span>
 	}
 
 	byte[] derivePairwiseRecipientKey(byte[] recipientId, byte[] recipientKey, OneKey recipientPublicKey,
 			byte[] recipientPublicKeyRaw) {
 
-<span class="fc bfc" id="L510" title="All 4 branches covered.">		if (recipientPublicKey == null || senderCtx.getPrivateKey() == null) {</span>
-<span class="fc" id="L511">			return null;</span>
+<span class="fc bfc" id="L516" title="All 4 branches covered.">		if (recipientPublicKey == null || senderCtx.getPrivateKey() == null) {</span>
+<span class="fc" id="L517">			return null;</span>
 		}
 
-<span class="fc" id="L514">		String digest = &quot;&quot;;</span>
-<span class="fc bfc" id="L515" title="All 2 branches covered.">		if (senderCtx.getKdf().toString().contains(&quot;SHA_256&quot;)) {</span>
-<span class="fc" id="L516">			digest = &quot;SHA256&quot;;</span>
-<span class="pc bpc" id="L517" title="1 of 2 branches missed.">		} else if (senderCtx.getKdf().toString().contains(&quot;SHA_512&quot;)) {</span>
-<span class="fc" id="L518">			digest = &quot;SHA512&quot;;</span>
+<span class="fc" id="L520">		String digest = &quot;&quot;;</span>
+<span class="fc bfc" id="L521" title="All 2 branches covered.">		if (senderCtx.getKdf().toString().contains(&quot;SHA_256&quot;)) {</span>
+<span class="fc" id="L522">			digest = &quot;SHA256&quot;;</span>
+<span class="pc bpc" id="L523" title="1 of 2 branches missed.">		} else if (senderCtx.getKdf().toString().contains(&quot;SHA_512&quot;)) {</span>
+<span class="fc" id="L524">			digest = &quot;SHA512&quot;;</span>
 		}
 
-<span class="fc" id="L521">		CBORObject info = CBORObject.NewArray();</span>
-<span class="fc" id="L522">		int keyLength = this.aeadAlg.getKeySize() / 8;</span>
+<span class="fc" id="L527">		CBORObject info = CBORObject.NewArray();</span>
+<span class="fc" id="L528">		int keyLength = this.aeadAlg.getKeySize() / 8;</span>
 
-<span class="fc" id="L524">		byte[] pairwiseRecipientKey = null;</span>
+<span class="fc" id="L530">		byte[] pairwiseRecipientKey = null;</span>
 
 		// First derive the recipient key
-<span class="fc" id="L527">		info = CBORObject.NewArray();</span>
-<span class="fc" id="L528">		info.Add(recipientId);</span>
-<span class="fc" id="L529">		info.Add(this.idContext);</span>
-<span class="fc" id="L530">		info.Add(this.aeadAlg.AsCBOR());</span>
-<span class="fc" id="L531">		info.Add(CBORObject.FromObject(&quot;Key&quot;));</span>
-<span class="fc" id="L532">		info.Add(keyLength);</span>
+<span class="fc" id="L533">		info = CBORObject.NewArray();</span>
+<span class="fc" id="L534">		info.Add(recipientId);</span>
+<span class="fc" id="L535">		info.Add(this.idContext);</span>
+<span class="fc" id="L536">		info.Add(this.aeadAlg.AsCBOR());</span>
+<span class="fc" id="L537">		info.Add(CBORObject.FromObject(&quot;Key&quot;));</span>
+<span class="fc" id="L538">		info.Add(keyLength);</span>
 
-<span class="fc" id="L534">		byte[] sharedSecret = null;</span>
+<span class="fc" id="L540">		byte[] sharedSecret = null;</span>
 
-<span class="fc bfc" id="L536" title="All 2 branches covered.">		if (this.algSign == AlgorithmID.EDDSA) {</span>
-<span class="fc" id="L537">			sharedSecret = generateSharedSecretEdDSA(senderCtx.getPrivateKey(), recipientPublicKey);</span>
-<span class="pc bpc" id="L538" title="1 of 6 branches missed.">		} else if (this.algSign == AlgorithmID.ECDSA_256 || this.algSign == AlgorithmID.ECDSA_384</span>
+<span class="fc bfc" id="L542" title="All 2 branches covered.">		if (this.algSign == AlgorithmID.EDDSA) {</span>
+<span class="fc" id="L543">			sharedSecret = generateSharedSecretEdDSA(senderCtx.getPrivateKey(), recipientPublicKey);</span>
+<span class="pc bpc" id="L544" title="1 of 6 branches missed.">		} else if (this.algSign == AlgorithmID.ECDSA_256 || this.algSign == AlgorithmID.ECDSA_384</span>
 				|| this.algSign == AlgorithmID.ECDSA_512) {
-<span class="fc" id="L540">			sharedSecret = generateSharedSecretECDSA(senderCtx.getPrivateKey(), recipientPublicKey);</span>
+<span class="fc" id="L546">			sharedSecret = generateSharedSecretECDSA(senderCtx.getPrivateKey(), recipientPublicKey);</span>
 		} else {
-<span class="nc" id="L542">			System.err.println(&quot;Error: Unknown countersignature!&quot;);</span>
+<span class="nc" id="L548">			System.err.println(&quot;Error: Unknown countersignature!&quot;);</span>
 		}
 
-<span class="fc" id="L545">		System.out.println(&quot;derivePairwiseRecipientKey for Recipient ID: &quot; + StringUtil.byteArray2Hex(recipientId));</span>
-<span class="fc" id="L546">		System.out.println(&quot;sharedSecret: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
-<span class="fc" id="L547">		System.out.println(&quot;keysConcatenated: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
-<span class="fc" id="L548">		System.out.println(&quot;ikmRecipient: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
+<span class="fc" id="L551">		System.out.println(&quot;derivePairwiseRecipientKey for Recipient ID: &quot; + StringUtil.byteArray2Hex(recipientId));</span>
+<span class="fc" id="L552">		System.out.println(&quot;sharedSecret: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
+<span class="fc" id="L553">		System.out.println(&quot;keysConcatenated: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
+<span class="fc" id="L554">		System.out.println(&quot;ikmRecipient: &quot; + StringUtil.byteArray2HexString(sharedSecret));</span>
 
-<span class="fc" id="L550">		byte[] keysConcatenated = Bytes.concatenate(recipientPublicKeyRaw, senderCtx.getPublicKeyRaw());</span>
-<span class="fc" id="L551">		byte[] ikmRecipient = Bytes.concatenate(keysConcatenated, sharedSecret);</span>
+<span class="fc" id="L556">		byte[] keysConcatenated = Bytes.concatenate(recipientPublicKeyRaw, senderCtx.getPublicKeyRaw());</span>
+<span class="fc" id="L557">		byte[] ikmRecipient = Bytes.concatenate(keysConcatenated, sharedSecret);</span>
 
 		try {
-<span class="fc" id="L554">			pairwiseRecipientKey = OSCoreCtx.deriveKey(ikmRecipient, recipientKey, keyLength, digest,</span>
-<span class="fc" id="L555">					info.EncodeToBytes());</span>
+<span class="fc" id="L560">			pairwiseRecipientKey = OSCoreCtx.deriveKey(ikmRecipient, recipientKey, keyLength, digest,</span>
+<span class="fc" id="L561">					info.EncodeToBytes());</span>
 
-<span class="nc" id="L557">		} catch (CoseException e) {</span>
-<span class="nc" id="L558">			System.err.println(e.getMessage());</span>
-<span class="fc" id="L559">		}</span>
+<span class="nc" id="L563">		} catch (CoseException e) {</span>
+<span class="nc" id="L564">			System.err.println(e.getMessage());</span>
+<span class="fc" id="L565">		}</span>
 
-<span class="fc" id="L561">		System.out.println(&quot;pairwiseRecipientKey: &quot; + StringUtil.byteArray2HexString(pairwiseRecipientKey));</span>
+<span class="fc" id="L567">		System.out.println(&quot;pairwiseRecipientKey: &quot; + StringUtil.byteArray2HexString(pairwiseRecipientKey));</span>
 
-<span class="fc" id="L563">		return pairwiseRecipientKey;</span>
+<span class="fc" id="L569">		return pairwiseRecipientKey;</span>
 	}
 
 	/**
@@ -572,22 +578,22 @@ public class GroupCtx {
 	 */
 	private byte[] generateSharedSecretECDSA(OneKey senderPrivateKey, OneKey recipientPublicKey) {
 
-<span class="fc" id="L575">		byte[] sharedSecret = null;</span>
+<span class="fc" id="L581">		byte[] sharedSecret = null;</span>
 
 		try {
-<span class="fc" id="L578">			ECPublicKey recipientPubKey = (ECPublicKey) recipientPublicKey.AsPublicKey();</span>
-<span class="fc" id="L579">			ECPrivateKey senderPrivKey = (ECPrivateKey) senderPrivateKey.AsPrivateKey();</span>
+<span class="fc" id="L584">			ECPublicKey recipientPubKey = (ECPublicKey) recipientPublicKey.AsPublicKey();</span>
+<span class="fc" id="L585">			ECPrivateKey senderPrivKey = (ECPrivateKey) senderPrivateKey.AsPrivateKey();</span>
 
-<span class="fc" id="L581">			KeyAgreement keyAgreement = KeyAgreement.getInstance(&quot;ECDH&quot;);</span>
-<span class="fc" id="L582">			keyAgreement.init(senderPrivKey);</span>
-<span class="fc" id="L583">			keyAgreement.doPhase(recipientPubKey, true);</span>
+<span class="fc" id="L587">			KeyAgreement keyAgreement = KeyAgreement.getInstance(&quot;ECDH&quot;);</span>
+<span class="fc" id="L588">			keyAgreement.init(senderPrivKey);</span>
+<span class="fc" id="L589">			keyAgreement.doPhase(recipientPubKey, true);</span>
 
-<span class="fc" id="L585">			sharedSecret = keyAgreement.generateSecret();</span>
-<span class="nc" id="L586">		} catch (GeneralSecurityException | CoseException e) {</span>
-<span class="nc" id="L587">			System.err.println(&quot;Could not generate the shared secret: &quot; + e);</span>
-<span class="fc" id="L588">		}</span>
+<span class="fc" id="L591">			sharedSecret = keyAgreement.generateSecret();</span>
+<span class="nc" id="L592">		} catch (GeneralSecurityException | CoseException e) {</span>
+<span class="nc" id="L593">			System.err.println(&quot;Could not generate the shared secret: &quot; + e);</span>
+<span class="fc" id="L594">		}</span>
 
-<span class="fc" id="L590">		return sharedSecret;</span>
+<span class="fc" id="L596">		return sharedSecret;</span>
 	}
 
 	/**
@@ -599,14 +605,14 @@ public class GroupCtx {
 	 */
 	private byte[] generateSharedSecretEdDSA(OneKey senderPrivateKey, OneKey recipientPublicKey) {
 
-<span class="fc" id="L602">		byte[] sharedSecret = null;</span>
+<span class="fc" id="L608">		byte[] sharedSecret = null;</span>
 		try {
-<span class="fc" id="L604">			sharedSecret = SharedSecretCalculation.calculateSharedSecret(recipientPublicKey, senderPrivateKey);</span>
-<span class="nc" id="L605">		} catch (CoseException e) {</span>
-<span class="nc" id="L606">			System.err.println(&quot;Could not generate the shared secret: &quot; + e);</span>
-<span class="fc" id="L607">		}</span>
+<span class="fc" id="L610">			sharedSecret = SharedSecretCalculation.calculateSharedSecret(recipientPublicKey, senderPrivateKey);</span>
+<span class="nc" id="L611">		} catch (CoseException e) {</span>
+<span class="nc" id="L612">			System.err.println(&quot;Could not generate the shared secret: &quot; + e);</span>
+<span class="fc" id="L613">		}</span>
 
-<span class="fc" id="L609">		return sharedSecret;</span>
+<span class="fc" id="L615">		return sharedSecret;</span>
 	}
 
 	/**
@@ -616,7 +622,7 @@ public class GroupCtx {
 	 * @return the signature encryption key
 	 */
 	public byte[] getSignatureEncryptionKey() {
-<span class="fc" id="L619">		return signatureEncryptionKey;</span>
+<span class="fc" id="L625">		return signatureEncryptionKey;</span>
 	}
 
 	/**
@@ -628,71 +634,71 @@ public class GroupCtx {
 	byte[] deriveCommonIv() throws OSException {
 
 		// Set digest value depending on HKDF
-<span class="fc" id="L631">		String digest = null;</span>
-<span class="pc bpc" id="L632" title="1 of 3 branches missed.">		switch (hkdfAlg) {</span>
+<span class="fc" id="L637">		String digest = null;</span>
+<span class="pc bpc" id="L638" title="1 of 3 branches missed.">		switch (hkdfAlg) {</span>
 		case HKDF_HMAC_SHA_256:
 		case HMAC_SHA_256:
-<span class="fc" id="L635">			digest = &quot;SHA256&quot;;</span>
-<span class="fc" id="L636">			break;</span>
+<span class="fc" id="L641">			digest = &quot;SHA256&quot;;</span>
+<span class="fc" id="L642">			break;</span>
 		case HKDF_HMAC_SHA_512:
 		case HMAC_SHA_512:
-<span class="fc" id="L639">			digest = &quot;SHA512&quot;;</span>
-<span class="fc" id="L640">			break;</span>
+<span class="fc" id="L645">			digest = &quot;SHA512&quot;;</span>
+<span class="fc" id="L646">			break;</span>
 		case HKDF_HMAC_AES_128:
 		case HKDF_HMAC_AES_256:
 		default:
-<span class="nc" id="L644">			throw new OSException(&quot;HKDF algorithm not supported&quot;);</span>
+<span class="nc" id="L650">			throw new OSException(&quot;HKDF algorithm not supported&quot;);</span>
 		}
 
 		// Find length of Common IV to use
 		int iv_length;
-<span class="pc bpc" id="L649" title="1 of 2 branches missed.">		if (aeadAlg == null) {</span>
-<span class="nc" id="L650">			iv_length = EncryptCommon.getIvLength(algGroupEnc);</span>
-<span class="pc bpc" id="L651" title="1 of 2 branches missed.">		} else if (algGroupEnc == null) {</span>
-<span class="nc" id="L652">			iv_length = EncryptCommon.getIvLength(aeadAlg);</span>
+<span class="pc bpc" id="L655" title="1 of 2 branches missed.">		if (aeadAlg == null) {</span>
+<span class="nc" id="L656">			iv_length = EncryptCommon.getIvLength(algGroupEnc);</span>
+<span class="pc bpc" id="L657" title="1 of 2 branches missed.">		} else if (algGroupEnc == null) {</span>
+<span class="nc" id="L658">			iv_length = EncryptCommon.getIvLength(aeadAlg);</span>
 		} else {
-<span class="fc bfc" id="L654" title="All 2 branches covered.">			iv_length = (EncryptCommon.getIvLength(algGroupEnc) &gt; EncryptCommon.getIvLength(aeadAlg))</span>
-<span class="fc" id="L655">					? EncryptCommon.getIvLength(algGroupEnc)</span>
-<span class="fc" id="L656">					: EncryptCommon.getIvLength(aeadAlg);</span>
+<span class="fc bfc" id="L660" title="All 2 branches covered.">			iv_length = (EncryptCommon.getIvLength(algGroupEnc) &gt; EncryptCommon.getIvLength(aeadAlg))</span>
+<span class="fc" id="L661">					? EncryptCommon.getIvLength(algGroupEnc)</span>
+<span class="fc" id="L662">					: EncryptCommon.getIvLength(aeadAlg);</span>
 		}
 
-<span class="fc" id="L659">		AlgorithmID ivAlg = null;</span>
-<span class="pc bpc" id="L660" title="1 of 2 branches missed.">		if (algGroupEnc != null) {</span>
-<span class="fc" id="L661">			ivAlg = algGroupEnc;</span>
+<span class="fc" id="L665">		AlgorithmID ivAlg = null;</span>
+<span class="pc bpc" id="L666" title="1 of 2 branches missed.">		if (algGroupEnc != null) {</span>
+<span class="fc" id="L667">			ivAlg = algGroupEnc;</span>
 		} else {
-<span class="nc" id="L663">			ivAlg = aeadAlg;</span>
+<span class="nc" id="L669">			ivAlg = aeadAlg;</span>
 		}
 		// Derive common_iv
-<span class="fc" id="L666">		CBORObject info = CBORObject.NewArray();</span>
-<span class="fc" id="L667">		info = CBORObject.NewArray();</span>
-<span class="fc" id="L668">		info.Add(Bytes.EMPTY);</span>
-<span class="fc" id="L669">		info.Add(idContext);</span>
-<span class="fc" id="L670">		info.Add(ivAlg.AsCBOR());</span>
-<span class="fc" id="L671">		info.Add(CBORObject.FromObject(&quot;IV&quot;));</span>
-<span class="fc" id="L672">		info.Add(iv_length);</span>
+<span class="fc" id="L672">		CBORObject info = CBORObject.NewArray();</span>
+<span class="fc" id="L673">		info = CBORObject.NewArray();</span>
+<span class="fc" id="L674">		info.Add(Bytes.EMPTY);</span>
+<span class="fc" id="L675">		info.Add(idContext);</span>
+<span class="fc" id="L676">		info.Add(ivAlg.AsCBOR());</span>
+<span class="fc" id="L677">		info.Add(CBORObject.FromObject(&quot;IV&quot;));</span>
+<span class="fc" id="L678">		info.Add(iv_length);</span>
 
-<span class="fc" id="L674">		byte[] derivedCommonIv = null;</span>
+<span class="fc" id="L680">		byte[] derivedCommonIv = null;</span>
 		try {
-<span class="fc" id="L676">			derivedCommonIv = OSCoreCtx.deriveKey(masterSecret, masterSalt, iv_length, digest, info.EncodeToBytes());</span>
-<span class="nc" id="L677">		} catch (CoseException e) {</span>
-<span class="nc" id="L678">			throw new OSException(&quot;Failed to derive Common IV&quot;);</span>
-<span class="fc" id="L679">		}</span>
+<span class="fc" id="L682">			derivedCommonIv = OSCoreCtx.deriveKey(masterSecret, masterSalt, iv_length, digest, info.EncodeToBytes());</span>
+<span class="nc" id="L683">		} catch (CoseException e) {</span>
+<span class="nc" id="L684">			throw new OSException(&quot;Failed to derive Common IV&quot;);</span>
+<span class="fc" id="L685">		}</span>
 
-<span class="fc" id="L681">		return derivedCommonIv;</span>
+<span class="fc" id="L687">		return derivedCommonIv;</span>
 	}
 
 	/**
 	 * @return the usePairwiseMode
 	 */
 	public boolean isUsePairwiseMode() {
-<span class="nc" id="L688">		return usePairwiseMode;</span>
+<span class="nc" id="L694">		return usePairwiseMode;</span>
 	}
 
 	/**
 	 * @param usePairwiseMode the usePairwiseMode to set
 	 */
 	public void setUsePairwiseMode(boolean usePairwiseMode) {
-<span class="nc" id="L695">		this.usePairwiseMode = usePairwiseMode;</span>
-<span class="nc" id="L696">	}</span>
+<span class="nc" id="L701">		this.usePairwiseMode = usePairwiseMode;</span>
+<span class="nc" id="L702">	}</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.6.202009150832</span></div></body></html>
