@@ -32,7 +32,6 @@
 package se.sics.prototype.apps;
 
 import java.io.IOException;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -51,13 +50,11 @@ import org.eclipse.californium.core.coap.CoAP.ResponseCode;
 import org.eclipse.californium.core.config.CoapConfig;
 import org.eclipse.californium.core.network.CoapEndpoint;
 import org.eclipse.californium.cose.AlgorithmID;
-import org.eclipse.californium.cose.OneKey;
 import org.eclipse.californium.elements.util.StringUtil;
 import org.eclipse.californium.oscore.HashMapCtxDB;
 import org.eclipse.californium.oscore.OSCoreCoapStackFactory;
 import org.eclipse.californium.oscore.OSCoreCtx;
 import org.eclipse.californium.oscore.OSCoreCtxDB;
-import org.eclipse.californium.oscore.group.MultiKey;
 import org.junit.Assert;
 
 import com.upokecenter.cbor.CBORObject;
@@ -97,12 +94,6 @@ public class OscoreAdminClient {
 	// Sets the default AS hostname/IP to use
 	private static String AS_HOST = "localhost";
 
-	// Multicast IP for Group A
-	static final InetAddress groupA_multicastIP = new InetSocketAddress("224.0.1.191", 0).getAddress();
-
-	// Multicast IP for Group B
-	static final InetAddress groupB_multicastIP = new InetSocketAddress("224.0.1.192", 0).getAddress();
-
 	static HashMapCtxDB db = new HashMapCtxDB();
 
 	// OSCORE Context shared between Client and AS
@@ -123,7 +114,7 @@ public class OscoreAdminClient {
 	static boolean pause = true;
 
 	/**
-	 * Main method for Token request followed by Group joining
+	 * Main method for Token request followed by group creation at the GM
 	 * 
 	 * @param args input command line arguments
 	 * 
@@ -144,7 +135,7 @@ public class OscoreAdminClient {
 			e.printStackTrace();
 		}
 
-		// Set member name, AS and GM to use from command line arguments
+		// Set admin name, AS and GM to use from command line arguments
 		String memberName = "admin1";
 		int delay = 0;
 		for (int i = 0; i < args.length; i++) {
@@ -187,16 +178,12 @@ public class OscoreAdminClient {
 		// Wait for Authorization Server to become available
 		Tools.waitForAs(AS_HOST, AS_PORT);
 
-		// Build empty sets of assigned Sender IDs; one set for each possible
+		// Build empty sets of used Recipient IDs; one set for each possible
+		// Recipient ID size in bytes.
 		for (int i = 0; i < 4; i++) {
-			// Sender ID size in bytes.
-			// The set with index 0 refers to Sender IDs with size 1 byte
+			// The set with index 0 refers to Recipient IDs with size 1 byte
 			usedRecipientIds.add(new HashSet<Integer>());
 		}
-
-		// Set public/private key to use in the group
-		String publicPrivateKey;
-		publicPrivateKey = CBORObject.DecodeFromBytes(KeyStorage.memberCcs.get(memberName)).toString();
 
 		// Set key (OSCORE master secret) to use towards AS
 		byte[] keyToAS;
@@ -206,7 +193,6 @@ public class OscoreAdminClient {
 		System.out.println("\tAS: " + AS_HOST + ":" + AS_PORT);
 		System.out.println("\tGM: " + GM_HOST + ":" + GM_PORT);
 		System.out.println("\tMember name: " + memberName);
-		System.out.println("\tGroup Key: " + publicPrivateKey);
 		System.out.println("\tKey to AS: " + StringUtil.byteArray2Hex(keyToAS));
 
 		printPause(memberName, "Will now request Token from AS");
@@ -236,18 +222,12 @@ public class OscoreAdminClient {
 		// Wait for Group Manager to become available
 		Tools.waitForGm(GM_HOST, GM_PORT);
 
-		// Get OneKey representation of this member's public/private key
-		OneKey cKeyPair = new MultiKey(KeyStorage.memberCcs.get(memberName),
-				KeyStorage.memberPrivateKeys.get(memberName)).getCoseKey();
-		// Get byte array of this member's CCS
-		byte[] memberCcs = KeyStorage.memberCcs.get(memberName);
-
-		// Post Token to GM and perform Group joining
+		// Post Token to GM and create the groups
 		boolean adminSuccess = false;
 		try {
-			adminSuccess = testAdminRequestToGM(memberName, GM_HOST, GM_PORT, db, cKeyPair, responseFromAS, memberCcs);
+			adminSuccess = testAdminRequestToGM(memberName, GM_HOST, GM_PORT, db, responseFromAS);
 		} catch (Exception e1) {
-			System.err.println("Failed Token post and Joining");
+			System.err.println("Failed Token post and group creation");
 			e1.printStackTrace();
 		}
 
@@ -258,7 +238,7 @@ public class OscoreAdminClient {
 	/**
 	 * Request a Token from the AS.
 	 * 
-	 * @param memberName name of client/server peer
+	 * @param memberName name of the administrator
 	 * @param keyToAS key shared with the AS
 	 * @return the CoAP response from the AS
 	 * @throws Exception on failure
@@ -340,11 +320,19 @@ public class OscoreAdminClient {
 	}
 
 	/**
-	 * Post to the GM from the admin to create two groups.
+	 * Post the Token to the GM and create the two groups. Then retrieve the
+	 * list of groups and the configuration of each group.
 	 * 
+	 * @param memberName name of the administrator
+	 * @param rsAddr address of the GM
+	 * @param portNumberRSnosec port of the GM
+	 * @param ctxDB the OSCORE context database
+	 * @param responseFromAS the response from the AS, containing the Token
+	 * @return true if all steps were completed
+	 * @throws Exception on failure
 	 */
 	public static boolean testAdminRequestToGM(String memberName, String rsAddr, int portNumberRSnosec,
-			OSCoreCtxDB ctxDB, OneKey cKeyPair, Response responseFromAS, byte[] clientCcsBytes) throws Exception {
+			OSCoreCtxDB ctxDB, Response responseFromAS) throws Exception {
 
 		// Upload token
 
