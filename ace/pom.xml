@@ -107,6 +107,17 @@
 			<groupId>org.wso2.balana</groupId>
 			<artifactId>org.wso2.balana</artifactId>
 			<version>1.1.14</version>
+			<exclusions>
+				<exclusion> <!-- Only available from the WSO2 repository -->
+					<groupId>xerces.wso2</groupId>
+					<artifactId>xercesImpl</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency> <!-- Replaces the WSO2 build of Xerces needed by Balana -->
+			<groupId>xerces</groupId>
+			<artifactId>xercesImpl</artifactId>
+			<version>2.12.2</version>
 		</dependency>
 		<dependency>
 			<groupId>org.json</groupId>
