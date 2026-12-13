@@ -58,7 +58,6 @@ import org.eclipse.californium.cose.CoseException;
 import org.eclipse.californium.cose.KeyKeys;
 import org.eclipse.californium.cose.OneKey;
 import org.eclipse.californium.elements.util.StringUtil;
-import org.postgresql.core.Utils;
 
 import se.sics.ace.AceException;
 import se.sics.ace.Constants;
@@ -84,6 +83,37 @@ public class GroupOSCOREGroupMembershipResource extends CoapResource {
 	private Map<String, Map<String, Set<Short>>> myScopes;
 	
 	private GroupOSCOREValidator valid;
+
+	/**
+	 * Pools of Sender IDs for group members. The key is the authentication credential of a group member
+	 * as a hex string. The value is the first Sender ID in the pool of that member. The Sender IDs in a
+	 * pool are 1 byte in size and consecutive.
+	 */
+	private static Map<String, Byte> senderIdPools = new HashMap<>();
+
+	/**
+	 * The number of Sender IDs in each pool
+	 */
+	private static int senderIdPoolSize = 0;
+
+	/**
+	 * For each pool in use in this group, the position in the pool of the next Sender ID to assign
+	 */
+	private Map<String, Integer> nextInSenderIdPool = new HashMap<>();
+
+	/**
+	 * Define pools of Sender IDs for group members. A group member with a pool is assigned
+	 * the next Sender ID from its pool each time it joins a group. Other group members can
+	 * then know in advance which Sender IDs it can get.
+	 * 
+	 * @param pools  for each group member with a pool: its authentication credential as a hex string,
+	 *               and the first Sender ID in its pool
+	 * @param poolSize  the number of Sender IDs in each pool
+	 */
+	public static void setSenderIdPools(Map<String, Byte> pools, int poolSize) {
+		senderIdPools = new HashMap<>(pools);
+		senderIdPoolSize = poolSize;
+	}
 	
 	/**
      * Constructor
@@ -616,60 +646,36 @@ public class GroupOSCOREGroupMembershipResource extends CoapResource {
     	byte[] senderId = null;
         int signKeyCurve = 0;
 
-		// If the subject is re-joining (e.g. after a crash without a clean leave),
-		// free their old Sender ID now so that hardcoded IDs (0x11, 0x22) can be
-		// re-allocated below before the generic random-assignment fallback runs.
-		if (myGroup.isGroupMember(subject)) {
-			byte[] oldSenderId = myGroup.getGroupMemberSenderId(subject).GetByteString();
-			myGroup.deallocateSenderId(oldSenderId);
-		}
-
-		// === Ensure Client1 and Client2 get specific Sender IDs
+		// Assign a Sender ID to the joining node, unless it is a monitor
 		CBORObject clientCred = joinRequest.get(CBORObject.FromObject(GroupcommParameters.CLIENT_CRED));
-		System.out.println("clientCred: " + Utils.toHexString(clientCred.EncodeToBytes()));
+		byte[] clientCredBytes = null;
 
-		byte[] clientCredBytes = clientCred.EncodeToBytes();
-		byte[] expectedClient1 = StringUtil.hex2ByteArray(
-				"585aa20267436c69656e743108a101a501020327200122582064ce3dd128cc4efa6de209be8abd111c7272f612c2db654057b6ec00fbfb06842158201adb2ab6af48f17c9877cf77db4fa39dc0923fbe215e576fe6f790b1ff2cbc96");
-		byte[] expectedClient2 = StringUtil.hex2ByteArray(
-				"5837a20267436c69656e743208a101a4010103272006215820c80240e84f3cb886d841da6f71140f8578e7e27808672df08521830ae1300f54");
+		if (roleSet != (1 << GroupcommParameters.GROUP_OSCORE_MONITOR)) {
 
-		// Compare
-		boolean assigned = false;
-		byte[] client1Sid = new byte[] { 0x11 };
-		byte[] client2Sid = new byte[] { 0x22 };
-		if (Arrays.equals(clientCredBytes, expectedClient1)) {
-			System.out.println("clientCred matched client1! Assign specific Sender ID.");
-			senderId = client1Sid;
-			assigned = myGroup.allocateSenderId(senderId);
-			if (!assigned) {
-				System.err.println("Client1 Sender ID already in use!");
+			// Check if a pool of Sender IDs is defined for the authentication credential of the joining node
+			String poolKey = null;
+			if (clientCred != null && clientCred.getType() == CBORType.ByteString) {
+				poolKey = StringUtil.byteArray2Hex(clientCred.GetByteString());
 			}
-		} else if (Arrays.equals(clientCredBytes, expectedClient2)) {
-			System.out.println("clientCred matched client2! Assign specific Sender ID.");
-			senderId = client2Sid;
-			assigned = myGroup.allocateSenderId(senderId);
-			if (!assigned) {
-				System.err.println("Client2 Sender ID already in use!");
+
+			if (poolKey != null && senderIdPools.containsKey(poolKey)) {
+				// Assign the next Sender ID in the pool of the joining node. The Sender IDs
+				// of a pool are assigned in order and never twice, also if the node re-joins.
+				int next = nextInSenderIdPool.containsKey(poolKey) ? nextInSenderIdPool.get(poolKey) : 0;
+				while (senderId == null && next < senderIdPoolSize) {
+					byte[] candidate = new byte[] { (byte) (senderIdPools.get(poolKey) + next) };
+					next++;
+					if (myGroup.allocateSenderId(candidate)) {
+						senderId = candidate;
+					}
+				}
+				nextInSenderIdPool.put(poolKey, next);
+			}
+			else {
+				// No pool is defined for the joining node. Assign the next available Sender ID.
+				senderId = myGroup.allocateSenderId();
 			}
 		}
-		// === Ensure Client1 and Client2 get specific Sender IDs
-
-    	// Assign a Sender ID to the joining node, unless it is a monitor
-		if (!assigned && (roleSet != (1 << GroupcommParameters.GROUP_OSCORE_MONITOR))) {
-			// Allocate random Sender ID
-			senderId = new byte[1];
-			while (!assigned) {
-				new Random().nextBytes(senderId);
-
-				// Avoid 0x11 and 0x22
-				if (Arrays.equals(senderId, client1Sid) || Arrays.equals(senderId, client2Sid)) {
-					continue; // pick another one
-				}
-
-				assigned = myGroup.allocateSenderId(senderId);
-			}
-    	}
 
     	if (senderId == null) {
     		// All possible values are already in use for this OSCORE group

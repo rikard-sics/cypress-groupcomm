@@ -33,7 +33,6 @@ package se.sics.prototype.support;
 
 import java.util.HashMap;
 import java.util.Map;
-import org.eclipse.californium.elements.util.Bytes;
 import org.eclipse.californium.elements.util.StringUtil;
 
 /**
@@ -50,13 +49,42 @@ public class KeyStorage {
 	public static String newGroupName2 = "G2000";
 
 	/**
-	 * Hold specific Sender IDs for the 2 clients
+	 * The members of each OSCORE group
 	 */
-	public static Map<String, Bytes> clientIds;
+	public static Map<String, String[]> groupMembers;
 	static {
-		clientIds = new HashMap<>();
-		clientIds.put("Client1", new Bytes(new byte[] { 0x11 }));
-		clientIds.put("Client2", new Bytes(new byte[] { 0x22 }));
+		groupMembers = new HashMap<>();
+		groupMembers.put(newGroupName1, new String[] { "Client1", "Server1", "Server2", "Server3" });
+		groupMembers.put(newGroupName2, new String[] { "Client2", "Server4", "Server5", "Server6" });
+	}
+
+	/**
+	 * Number of Sender IDs in the pool of each group member
+	 */
+	public static final int SENDER_ID_POOL_SIZE = 16;
+
+	/**
+	 * Pools of Sender IDs for the group members. Each time a member joins its
+	 * group, the Group Manager assigns it the next Sender ID from its pool.
+	 * The other members know the pools, and thus the public key that belongs
+	 * to a Sender ID, also when it was assigned after they joined.
+	 * 
+	 * The value here is the first Sender ID in the pool of a member. With 16
+	 * Sender IDs in a pool, Client1 has 0x10 to 0x1F, Server1 has 0xA0 to
+	 * 0xAF, and so on.
+	 */
+	public static Map<String, Byte> senderIdPools;
+	static {
+		senderIdPools = new HashMap<>();
+		senderIdPools.put("Client1", (byte) 0x10);
+		senderIdPools.put("Client2", (byte) 0x20);
+
+		senderIdPools.put("Server1", (byte) 0xA0);
+		senderIdPools.put("Server2", (byte) 0xB0);
+		senderIdPools.put("Server3", (byte) 0xC0);
+		senderIdPools.put("Server4", (byte) 0xD0);
+		senderIdPools.put("Server5", (byte) 0xE0);
+		senderIdPools.put("Server6", (byte) 0xF0);
 	}
 
 	/**

@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.Socket;
 import java.net.URI;
+import java.util.Arrays;
 import java.util.Properties;
 
 import org.eclipse.californium.core.CoapClient;
@@ -229,6 +230,28 @@ public class Tools {
 		} catch (OSException e) {
 			System.err.println("Error: Failed to build Sender CTX for client.");
 			e.printStackTrace();
+		}
+
+		// Add Recipient Contexts for all the Sender IDs in the pools of the
+		// other group members. A member gets a new Sender ID from its pool
+		// each time it joins. This makes it possible to communicate with
+		// members that join, or join again, after this point.
+		for (String member : KeyStorage.groupMembers.get(groupName)) {
+			byte[] memberCcs = KeyStorage.memberCcs.get(member);
+			if (Arrays.equals(memberCcs, clientKey.getRawKey())) {
+				// This is the pool of this member itself
+				continue;
+			}
+			MultiKey memberKey = new MultiKey(memberCcs);
+			for (int i = 0; i < KeyStorage.SENDER_ID_POOL_SIZE; i++) {
+				byte[] poolSenderId = new byte[] { (byte) (KeyStorage.senderIdPools.get(member) + i) };
+				try {
+					commonCtx.addRecipientCtxCcs(poolSenderId, replayWindow, memberKey);
+				} catch (OSException e) {
+					System.err.println("Error: Failed to add Recipient CTX for Sender ID pool");
+					e.printStackTrace();
+				}
+			}
 		}
 
 		// Parse public keys and add recipient contexts

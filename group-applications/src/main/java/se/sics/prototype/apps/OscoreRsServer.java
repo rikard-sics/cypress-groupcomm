@@ -50,6 +50,7 @@ import org.eclipse.californium.core.config.CoapConfig;
 import org.eclipse.californium.core.network.CoapEndpoint;
 import org.eclipse.californium.core.server.resources.CoapExchange;
 import org.eclipse.californium.core.server.resources.Resource;
+import org.eclipse.californium.elements.util.StringUtil;
 import org.eclipse.californium.oscore.OSCoreCoapStackFactory;
 
 import com.upokecenter.cbor.CBORObject;
@@ -80,6 +81,7 @@ import se.sics.ace.oscore.rs.oscoreGroupManager.GroupOSCORESubResourcePolicies;
 import se.sics.ace.oscore.rs.oscoreGroupManager.GroupOSCORESubResourceStaleSids;
 import se.sics.ace.oscore.rs.oscoreGroupManager.GroupOSCORESubResourceVerifData;
 import se.sics.ace.rs.AsRequestCreationHints;
+import se.sics.prototype.support.KeyStorage;
 import se.sics.prototype.support.Tools;
 
 /**
@@ -341,6 +343,14 @@ public class OscoreRsServer {
 							// as Byte Strings)
 		auds.add("rs2");
 		valid = new GroupOSCOREValidator(auds, myScopes, rootGroupMembershipResourcePath, groupCollectionResourcePath);
+
+		// Let the Group Manager assign Sender IDs from the pool of each group member
+		Map<String, Byte> senderIdPools = new HashMap<>();
+		for (String member : KeyStorage.senderIdPools.keySet()) {
+			senderIdPools.put(StringUtil.byteArray2Hex(KeyStorage.memberCcs.get(member)),
+					KeyStorage.senderIdPools.get(member));
+		}
+		GroupOSCOREGroupMembershipResource.setSenderIdPools(senderIdPools, KeyStorage.SENDER_ID_POOL_SIZE);
 
 		// Include this audience in the list of audiences recognized as OSCORE
 		// Group Managers

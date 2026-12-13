@@ -49,9 +49,6 @@ import org.eclipse.californium.oscore.InstallCryptoProviders;
 import org.eclipse.californium.oscore.OSCoreCoapStackFactory;
 import org.eclipse.californium.oscore.Utility;
 import org.eclipse.californium.oscore.group.GroupCtx;
-import org.eclipse.californium.oscore.group.MultiKey;
-
-import se.sics.prototype.support.KeyStorage;
 
 /**
  * Group OSCORE server application.
@@ -138,15 +135,6 @@ public class GroupOscoreServer {
 		GroupCtx ctx = null;
 		if (useOSCORE) {
 			ctx = derivedCtx;
-
-			// Add credentials for the 2 clients
-			byte[] sidClient1 = KeyStorage.clientIds.get("Client1").getBytes();
-			MultiKey keyClient1 = new MultiKey(KeyStorage.memberCcs.get("Client1"));
-			ctx.addRecipientCtxCcs(sidClient1, replayWindow, keyClient1);
-
-			byte[] sidClient2 = KeyStorage.clientIds.get("Client2").getBytes();
-			MultiKey keyClient2 = new MultiKey(KeyStorage.memberCcs.get("Client2"));
-			ctx.addRecipientCtxCcs(sidClient2, replayWindow, keyClient2);
 
 			// Add the completed context to the context database
 			db.addContext(uriLocal, ctx);
