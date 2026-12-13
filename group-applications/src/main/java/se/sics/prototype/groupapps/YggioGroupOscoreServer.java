@@ -269,6 +269,7 @@ public class YggioGroupOscoreServer {
 				System.out.println("Sending from: " + exchange.advanced().getEndpoint().getAddress());
 				System.out.println(Utils.prettyPrint(r));
 
+				// Extra random delay, on top of Californium's leisure (MAX_LEISURE_SECONDS)
 				int leisureTime = rand.nextInt(75);
 				try {
 					Thread.sleep(leisureTime);
