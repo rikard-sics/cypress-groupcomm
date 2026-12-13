@@ -58,7 +58,6 @@ import org.eclipse.californium.cose.CoseException;
 import org.eclipse.californium.cose.KeyKeys;
 import org.eclipse.californium.cose.OneKey;
 import org.eclipse.californium.elements.util.StringUtil;
-import org.postgresql.core.Utils;
 
 import se.sics.ace.AceException;
 import se.sics.ace.Constants;
@@ -77,13 +76,44 @@ import se.sics.ace.rs.TokenRepository;
  */
 public class GroupOSCOREGroupMembershipResource extends CoapResource {
 	
-<span class="fc" id="L80">	private Map&lt;String, GroupInfo&gt; existingGroupInfo = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L79">	private Map&lt;String, GroupInfo&gt; existingGroupInfo = new HashMap&lt;&gt;();</span>
 	
 	private final String rootGroupMembershipResourcePath; 
 	
 	private Map&lt;String, Map&lt;String, Set&lt;Short&gt;&gt;&gt; myScopes;
 	
 	private GroupOSCOREValidator valid;
+
+	/**
+	 * Pools of Sender IDs for group members. The key is the authentication credential of a group member
+	 * as a hex string. The value is the first Sender ID in the pool of that member. The Sender IDs in a
+	 * pool are 1 byte in size and consecutive.
+	 */
+<span class="fc" id="L92">	private static Map&lt;String, Byte&gt; senderIdPools = new HashMap&lt;&gt;();</span>
+
+	/**
+	 * The number of Sender IDs in each pool
+	 */
+<span class="fc" id="L97">	private static int senderIdPoolSize = 0;</span>
+
+	/**
+	 * For each pool in use in this group, the position in the pool of the next Sender ID to assign
+	 */
+<span class="fc" id="L102">	private Map&lt;String, Integer&gt; nextInSenderIdPool = new HashMap&lt;&gt;();</span>
+
+	/**
+	 * Define pools of Sender IDs for group members. A group member with a pool is assigned
+	 * the next Sender ID from its pool each time it joins a group. Other group members can
+	 * then know in advance which Sender IDs it can get.
+	 * 
+	 * @param pools  for each group member with a pool: its authentication credential as a hex string,
+	 *               and the first Sender ID in its pool
+	 * @param poolSize  the number of Sender IDs in each pool
+	 */
+	public static void setSenderIdPools(Map&lt;String, Byte&gt; pools, int poolSize) {
+<span class="nc" id="L114">		senderIdPools = new HashMap&lt;&gt;(pools);</span>
+<span class="nc" id="L115">		senderIdPoolSize = poolSize;</span>
+<span class="nc" id="L116">	}</span>
 	
 	/**
      * Constructor
@@ -100,282 +130,282 @@ public class GroupOSCOREGroupMembershipResource extends CoapResource {
     										  GroupOSCOREValidator valid) {
         
         // set resource identifier
-<span class="fc" id="L103">        super(resId);</span>
+<span class="fc" id="L133">        super(resId);</span>
         
         // set display name
-<span class="fc" id="L106">        getAttributes().setTitle(&quot;Group OSCORE Group-Membership Resource &quot; + resId);</span>
+<span class="fc" id="L136">        getAttributes().setTitle(&quot;Group OSCORE Group-Membership Resource &quot; + resId);</span>
      
-<span class="fc" id="L108">        this.existingGroupInfo = existingGroupInfo;</span>
-<span class="fc" id="L109">        this.rootGroupMembershipResourcePath = rootGroupMembershipResourcePath;</span>
-<span class="fc" id="L110">        this.myScopes = myScopes;</span>
-<span class="fc" id="L111">        this.valid = valid;</span>
-<span class="fc" id="L112">    }</span>
+<span class="fc" id="L138">        this.existingGroupInfo = existingGroupInfo;</span>
+<span class="fc" id="L139">        this.rootGroupMembershipResourcePath = rootGroupMembershipResourcePath;</span>
+<span class="fc" id="L140">        this.myScopes = myScopes;</span>
+<span class="fc" id="L141">        this.valid = valid;</span>
+<span class="fc" id="L142">    }</span>
     
     @Override
     public void handleGET(CoapExchange exchange) {
-<span class="nc" id="L116">    	System.out.println(&quot;GET request reached the GM&quot;);</span>
+<span class="nc" id="L146">    	System.out.println(&quot;GET request reached the GM&quot;);</span>
     	
     	// Retrieve the entry for the target group, using the last path segment
     	// of the URI path as the name of the OSCORE group
-<span class="nc" id="L120">    	GroupInfo targetedGroup = existingGroupInfo.get(this.getName());</span>
+<span class="nc" id="L150">    	GroupInfo targetedGroup = existingGroupInfo.get(this.getName());</span>
     	
     	// This should never happen if existing groups are maintained properly
-<span class="nc bnc" id="L123" title="All 2 branches missed.">    	if (targetedGroup == null) {</span>
-<span class="nc" id="L124">        	exchange.respond(CoAP.ResponseCode.SERVICE_UNAVAILABLE,</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">    	if (targetedGroup == null) {</span>
+<span class="nc" id="L154">        	exchange.respond(CoAP.ResponseCode.SERVICE_UNAVAILABLE,</span>
         					 &quot;Error when retrieving material for the OSCORE group&quot;);
-<span class="nc" id="L126">        	return;</span>
+<span class="nc" id="L156">        	return;</span>
     	}
     	
-<span class="nc" id="L129">    	String groupName = targetedGroup.getGroupName();</span>
+<span class="nc" id="L159">    	String groupName = targetedGroup.getGroupName();</span>
     	
     	// This should never happen if active groups are maintained properly
-<span class="nc bnc" id="L132" title="All 2 branches missed.">	  		if (!groupName.equals(this.getName())) {</span>
-<span class="nc" id="L133">        	exchange.respond(CoAP.ResponseCode.SERVICE_UNAVAILABLE,</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">	  		if (!groupName.equals(this.getName())) {</span>
+<span class="nc" id="L163">        	exchange.respond(CoAP.ResponseCode.SERVICE_UNAVAILABLE,</span>
         					 &quot;Error when retrieving material for the OSCORE group&quot;);
-<span class="nc" id="L135">				return;</span>
+<span class="nc" id="L165">				return;</span>
 			}  
     	
-<span class="nc" id="L138">    	String subject = null;</span>
-<span class="nc" id="L139">    	Request request = exchange.advanced().getCurrentRequest();</span>
+<span class="nc" id="L168">    	String subject = null;</span>
+<span class="nc" id="L169">    	Request request = exchange.advanced().getCurrentRequest();</span>
         
         try {
-<span class="nc" id="L142">			subject = CoapReq.getInstance(request).getSenderId();</span>
-<span class="nc" id="L143">		} catch (AceException e) {</span>
-<span class="nc" id="L144">		    System.err.println(&quot;Error while retrieving the client identity: &quot; + e.getMessage());</span>
-<span class="nc" id="L145">		}</span>
-<span class="nc bnc" id="L146" title="All 2 branches missed.">        if (subject == null) {</span>
+<span class="nc" id="L172">			subject = CoapReq.getInstance(request).getSenderId();</span>
+<span class="nc" id="L173">		} catch (AceException e) {</span>
+<span class="nc" id="L174">		    System.err.println(&quot;Error while retrieving the client identity: &quot; + e.getMessage());</span>
+<span class="nc" id="L175">		}</span>
+<span class="nc bnc" id="L176" title="All 2 branches missed.">        if (subject == null) {</span>
         	// At this point, this should not really happen,
         	// due to the earlier check at the Token Repository
-<span class="nc" id="L149">        	exchange.respond(CoAP.ResponseCode.UNAUTHORIZED,</span>
+<span class="nc" id="L179">        	exchange.respond(CoAP.ResponseCode.UNAUTHORIZED,</span>
         					 &quot;Unauthenticated client tried to get access&quot;);
-<span class="nc" id="L151">        	return;</span>
+<span class="nc" id="L181">        	return;</span>
         }
     	
-<span class="nc bnc" id="L154" title="All 2 branches missed.">    	if (!targetedGroup.isGroupMember(subject)) {	</span>
+<span class="nc bnc" id="L184" title="All 2 branches missed.">    	if (!targetedGroup.isGroupMember(subject)) {	</span>
     		// The requester is not a current group member.
-<span class="nc" id="L156">    		CBORObject responseMap = CBORObject.NewMap();</span>
+<span class="nc" id="L186">    		CBORObject responseMap = CBORObject.NewMap();</span>
     		
-<span class="nc" id="L158">    		CBORObject aceGroupcommError = CBORObject.NewMap();</span>
-<span class="nc" id="L159">    		aceGroupcommError.Add(0, GroupcommErrors.ONLY_FOR_GROUP_MEMBERS);</span>
-<span class="nc" id="L160">    		responseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
-<span class="nc" id="L161">    		responseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.ONLY_FOR_GROUP_MEMBERS]);</span>
+<span class="nc" id="L188">    		CBORObject aceGroupcommError = CBORObject.NewMap();</span>
+<span class="nc" id="L189">    		aceGroupcommError.Add(0, GroupcommErrors.ONLY_FOR_GROUP_MEMBERS);</span>
+<span class="nc" id="L190">    		responseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
+<span class="nc" id="L191">    		responseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.ONLY_FOR_GROUP_MEMBERS]);</span>
 
-<span class="nc" id="L163">    		byte[] responsePayload = responseMap.EncodeToBytes();</span>
-<span class="nc" id="L164">    		exchange.respond(CoAP.ResponseCode.FORBIDDEN,</span>
+<span class="nc" id="L193">    		byte[] responsePayload = responseMap.EncodeToBytes();</span>
+<span class="nc" id="L194">    		exchange.respond(CoAP.ResponseCode.FORBIDDEN,</span>
     						 responsePayload,
     						 Constants.APPLICATION_CONCISE_PROBLEM_DETAILS_CBOR);
     		
-<span class="nc" id="L168">    		return;</span>
+<span class="nc" id="L198">    		return;</span>
     	}
         
     	// Respond to the Key Distribution Request
         
-<span class="nc" id="L173">    	CBORObject myResponse = CBORObject.NewMap();</span>
+<span class="nc" id="L203">    	CBORObject myResponse = CBORObject.NewMap();</span>
     	
     	// Key Type Value assigned to the Group_OSCORE_Input_Material object.
-<span class="nc" id="L176">    	myResponse.Add(GroupcommParameters.GKTY, CBORObject.FromObject(GroupcommParameters.GROUP_OSCORE_INPUT_MATERIAL_OBJECT));</span>
+<span class="nc" id="L206">    	myResponse.Add(GroupcommParameters.GKTY, CBORObject.FromObject(GroupcommParameters.GROUP_OSCORE_INPUT_MATERIAL_OBJECT));</span>
     	
     	// This map is filled as the Group_OSCORE_Input_Material object
-<span class="nc" id="L179">    	CBORObject myMap = CBORObject.NewMap();</span>
+<span class="nc" id="L209">    	CBORObject myMap = CBORObject.NewMap();</span>
     	
     	// Fill the 'key' parameter
     	// Note that no Sender ID is included
-<span class="nc" id="L183">    	myMap.Add(OSCOREInputMaterialObjectParameters.hkdf, targetedGroup.getHkdf().AsCBOR());</span>
-<span class="nc" id="L184">    	myMap.Add(OSCOREInputMaterialObjectParameters.salt, targetedGroup.getMasterSalt());</span>
-<span class="nc" id="L185">    	myMap.Add(OSCOREInputMaterialObjectParameters.ms, targetedGroup.getMasterSecret());</span>
-<span class="nc" id="L186">    	myMap.Add(OSCOREInputMaterialObjectParameters.contextId, targetedGroup.getGroupId());</span>
-<span class="nc" id="L187">    	myMap.Add(GroupOSCOREInputMaterialObjectParameters.cred_fmt, targetedGroup.getAuthCredFormat());</span>
-<span class="nc bnc" id="L188" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_PAIRWISE_MODE_ONLY) {</span>
+<span class="nc" id="L213">    	myMap.Add(OSCOREInputMaterialObjectParameters.hkdf, targetedGroup.getHkdf().AsCBOR());</span>
+<span class="nc" id="L214">    	myMap.Add(OSCOREInputMaterialObjectParameters.salt, targetedGroup.getMasterSalt());</span>
+<span class="nc" id="L215">    	myMap.Add(OSCOREInputMaterialObjectParameters.ms, targetedGroup.getMasterSecret());</span>
+<span class="nc" id="L216">    	myMap.Add(OSCOREInputMaterialObjectParameters.contextId, targetedGroup.getGroupId());</span>
+<span class="nc" id="L217">    	myMap.Add(GroupOSCOREInputMaterialObjectParameters.cred_fmt, targetedGroup.getAuthCredFormat());</span>
+<span class="nc bnc" id="L218" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_PAIRWISE_MODE_ONLY) {</span>
     		// The group mode is used
-<span class="nc" id="L190">    		myMap.Add(GroupOSCOREInputMaterialObjectParameters.gp_enc_alg, targetedGroup.getGpEncAlg().AsCBOR());</span>
-<span class="nc" id="L191">        	myMap.Add(GroupOSCOREInputMaterialObjectParameters.sign_alg, targetedGroup.getSignAlg().AsCBOR());</span>
-<span class="nc bnc" id="L192" title="All 2 branches missed.">        	if (targetedGroup.getSignParams().size() != 0)</span>
-<span class="nc" id="L193">        		myMap.Add(GroupOSCOREInputMaterialObjectParameters.sign_params, targetedGroup.getSignParams());</span>
+<span class="nc" id="L220">    		myMap.Add(GroupOSCOREInputMaterialObjectParameters.gp_enc_alg, targetedGroup.getGpEncAlg().AsCBOR());</span>
+<span class="nc" id="L221">        	myMap.Add(GroupOSCOREInputMaterialObjectParameters.sign_alg, targetedGroup.getSignAlg().AsCBOR());</span>
+<span class="nc bnc" id="L222" title="All 2 branches missed.">        	if (targetedGroup.getSignParams().size() != 0)</span>
+<span class="nc" id="L223">        		myMap.Add(GroupOSCOREInputMaterialObjectParameters.sign_params, targetedGroup.getSignParams());</span>
     	}
-<span class="nc bnc" id="L195" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_GROUP_MODE_ONLY) {</span>
+<span class="nc bnc" id="L225" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_GROUP_MODE_ONLY) {</span>
     		// The pairwise mode is used
-<span class="nc" id="L197">    		myMap.Add(OSCOREInputMaterialObjectParameters.alg, targetedGroup.getAlg().AsCBOR());</span>
-<span class="nc" id="L198">        	myMap.Add(GroupOSCOREInputMaterialObjectParameters.ecdh_alg, targetedGroup.getEcdhAlg().AsCBOR());</span>
-<span class="nc bnc" id="L199" title="All 2 branches missed.">        	if (targetedGroup.getEcdhParams().size() != 0)</span>
-<span class="nc" id="L200">        		myMap.Add(GroupOSCOREInputMaterialObjectParameters.ecdh_params, targetedGroup.getEcdhParams());</span>
+<span class="nc" id="L227">    		myMap.Add(OSCOREInputMaterialObjectParameters.alg, targetedGroup.getAlg().AsCBOR());</span>
+<span class="nc" id="L228">        	myMap.Add(GroupOSCOREInputMaterialObjectParameters.ecdh_alg, targetedGroup.getEcdhAlg().AsCBOR());</span>
+<span class="nc bnc" id="L229" title="All 2 branches missed.">        	if (targetedGroup.getEcdhParams().size() != 0)</span>
+<span class="nc" id="L230">        		myMap.Add(GroupOSCOREInputMaterialObjectParameters.ecdh_params, targetedGroup.getEcdhParams());</span>
     	}
-<span class="nc" id="L202">    	myResponse.Add(GroupcommParameters.KEY, myMap);</span>
+<span class="nc" id="L232">    	myResponse.Add(GroupcommParameters.KEY, myMap);</span>
     	
     	// The current version of the symmetric keying material
-<span class="nc" id="L205">    	myResponse.Add(GroupcommParameters.NUM, CBORObject.FromObject(targetedGroup.getVersion()));</span>
+<span class="nc" id="L235">    	myResponse.Add(GroupcommParameters.NUM, CBORObject.FromObject(targetedGroup.getVersion()));</span>
     	
     	// CBOR Value assigned to the coap_group_oscore profile.
-<span class="nc" id="L208">    	myResponse.Add(GroupcommParameters.ACE_GROUPCOMM_PROFILE, CBORObject.FromObject(GroupcommParameters.COAP_GROUP_OSCORE_APP));</span>
+<span class="nc" id="L238">    	myResponse.Add(GroupcommParameters.ACE_GROUPCOMM_PROFILE, CBORObject.FromObject(GroupcommParameters.COAP_GROUP_OSCORE_APP));</span>
     	
-<span class="nc" id="L210">    	long expValue = targetedGroup.getExp();</span>
-<span class="nc" id="L211">    	long exiValue = expValue - (System.currentTimeMillis() / 1000L);</span>
+<span class="nc" id="L240">    	long expValue = targetedGroup.getExp();</span>
+<span class="nc" id="L241">    	long exiValue = expValue - (System.currentTimeMillis() / 1000L);</span>
     	
     	// Expiration time in seconds, after which the OSCORE Security Context
     	// derived from the 'k' parameter is not valid anymore.
-<span class="nc" id="L215">    	myResponse.Add(GroupcommParameters.EXP, CBORObject.FromObject(expValue));</span>
+<span class="nc" id="L245">    	myResponse.Add(GroupcommParameters.EXP, CBORObject.FromObject(expValue));</span>
     	
     	// Number of seconds after which the OSCORE Security Context
     	// derived from the 'k' parameter is not valid anymore.
-<span class="nc" id="L219">    	myResponse.Add(GroupcommParameters.EXI, CBORObject.FromObject(exiValue));</span>
+<span class="nc" id="L249">    	myResponse.Add(GroupcommParameters.EXI, CBORObject.FromObject(exiValue));</span>
 
-<span class="nc" id="L221">    	byte[] responsePayload = myResponse.EncodeToBytes();</span>
+<span class="nc" id="L251">    	byte[] responsePayload = myResponse.EncodeToBytes();</span>
     	
-<span class="nc" id="L223">    	Response coapResponse = new Response(CoAP.ResponseCode.CONTENT);</span>
-<span class="nc" id="L224">    	coapResponse.setPayload(responsePayload);</span>
-<span class="nc" id="L225">    	coapResponse.getOptions().setContentFormat(Constants.APPLICATION_ACE_GROUPCOMM_CBOR);</span>
+<span class="nc" id="L253">    	Response coapResponse = new Response(CoAP.ResponseCode.CONTENT);</span>
+<span class="nc" id="L254">    	coapResponse.setPayload(responsePayload);</span>
+<span class="nc" id="L255">    	coapResponse.getOptions().setContentFormat(Constants.APPLICATION_ACE_GROUPCOMM_CBOR);</span>
 
-<span class="nc" id="L227">    	exchange.respond(coapResponse);</span>
+<span class="nc" id="L257">    	exchange.respond(coapResponse);</span>
 
-<span class="nc" id="L229">    }</span>
+<span class="nc" id="L259">    }</span>
     
     @Override
     public void handlePOST(CoapExchange exchange) {
         
-<span class="nc" id="L234">    	System.out.println(&quot;POST request reached the GM&quot;);</span>
+<span class="nc" id="L264">    	System.out.println(&quot;POST request reached the GM&quot;);</span>
     	
     	String groupName;
-<span class="nc" id="L237">    	Set&lt;String&gt; roles = new HashSet&lt;&gt;();</span>
-<span class="nc" id="L238">    	boolean provideAuthCreds = false;</span>
+<span class="nc" id="L267">    	Set&lt;String&gt; roles = new HashSet&lt;&gt;();</span>
+<span class="nc" id="L268">    	boolean provideAuthCreds = false;</span>
     	
-<span class="nc" id="L240">    	String subject = null;</span>
-<span class="nc" id="L241">    	Request request = exchange.advanced().getCurrentRequest();</span>
+<span class="nc" id="L270">    	String subject = null;</span>
+<span class="nc" id="L271">    	Request request = exchange.advanced().getCurrentRequest();</span>
         
         try {
-<span class="nc" id="L244">			subject = CoapReq.getInstance(request).getSenderId();</span>
-<span class="nc" id="L245">		} catch (AceException e) {</span>
-<span class="nc" id="L246">		    System.err.println(&quot;Error while retrieving the client identity: &quot; + e.getMessage());</span>
-<span class="nc" id="L247">		}</span>
-<span class="nc bnc" id="L248" title="All 2 branches missed.">        if (subject == null) {</span>
+<span class="nc" id="L274">			subject = CoapReq.getInstance(request).getSenderId();</span>
+<span class="nc" id="L275">		} catch (AceException e) {</span>
+<span class="nc" id="L276">		    System.err.println(&quot;Error while retrieving the client identity: &quot; + e.getMessage());</span>
+<span class="nc" id="L277">		}</span>
+<span class="nc bnc" id="L278" title="All 2 branches missed.">        if (subject == null) {</span>
         	// At this point, this should not really happen, due to the earlier check at the Token Repository
-<span class="nc" id="L250">        	exchange.respond(CoAP.ResponseCode.UNAUTHORIZED,</span>
+<span class="nc" id="L280">        	exchange.respond(CoAP.ResponseCode.UNAUTHORIZED,</span>
         				     &quot;Unauthenticated client tried to get access&quot;);
-<span class="nc" id="L252">        	return;</span>
+<span class="nc" id="L282">        	return;</span>
         }
         
-<span class="nc" id="L255">        String rsNonceString = TokenRepository.getInstance().getRsnonce(subject);</span>
+<span class="nc" id="L285">        String rsNonceString = TokenRepository.getInstance().getRsnonce(subject);</span>
         
-<span class="nc bnc" id="L257" title="All 2 branches missed.">        if(rsNonceString == null) {</span>
+<span class="nc bnc" id="L287" title="All 2 branches missed.">        if(rsNonceString == null) {</span>
         	// Return an error response, with a new nonce for PoP of
         	// the Client's private key in the next Join Request
-<span class="nc" id="L260">    	    CBORObject responseMap = CBORObject.NewMap();</span>
-<span class="nc" id="L261">            byte[] rsnonce = new byte[8];</span>
-<span class="nc" id="L262">            new SecureRandom().nextBytes(rsnonce);</span>
-<span class="nc" id="L263">            responseMap.Add(GroupcommParameters.KDCCHALLENGE, rsnonce);</span>
-<span class="nc" id="L264">            TokenRepository.getInstance().setRsnonce(subject, Base64.getEncoder().encodeToString(rsnonce));</span>
-<span class="nc" id="L265">            byte[] responsePayload = responseMap.EncodeToBytes();</span>
-<span class="nc" id="L266">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L290">    	    CBORObject responseMap = CBORObject.NewMap();</span>
+<span class="nc" id="L291">            byte[] rsnonce = new byte[8];</span>
+<span class="nc" id="L292">            new SecureRandom().nextBytes(rsnonce);</span>
+<span class="nc" id="L293">            responseMap.Add(GroupcommParameters.KDCCHALLENGE, rsnonce);</span>
+<span class="nc" id="L294">            TokenRepository.getInstance().setRsnonce(subject, Base64.getEncoder().encodeToString(rsnonce));</span>
+<span class="nc" id="L295">            byte[] responsePayload = responseMap.EncodeToBytes();</span>
+<span class="nc" id="L296">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
         					 responsePayload,
         					 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L269">        	return;</span>
+<span class="nc" id="L299">        	return;</span>
         }
                     
-<span class="nc" id="L272">        byte[] rsnonce = Base64.getDecoder().decode(rsNonceString);</span>
+<span class="nc" id="L302">        byte[] rsnonce = Base64.getDecoder().decode(rsNonceString);</span>
     	
-<span class="nc" id="L274">    	byte[] requestPayload = exchange.getRequestPayload();</span>
+<span class="nc" id="L304">    	byte[] requestPayload = exchange.getRequestPayload();</span>
     	
-<span class="nc bnc" id="L276" title="All 2 branches missed.">    	if(requestPayload == null) {</span>
-<span class="nc" id="L277">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L306" title="All 2 branches missed.">    	if(requestPayload == null) {</span>
+<span class="nc" id="L307">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
     						 &quot;A payload must be present&quot;);
-<span class="nc" id="L279">    		return;</span>
+<span class="nc" id="L309">    		return;</span>
     	}
     	
-<span class="nc" id="L282">    	CBORObject joinRequest = CBORObject.DecodeFromBytes(requestPayload);</span>
+<span class="nc" id="L312">    	CBORObject joinRequest = CBORObject.DecodeFromBytes(requestPayload);</span>
     	
-<span class="nc" id="L284">		CBORObject errorResponseMap = CBORObject.NewMap();</span>
+<span class="nc" id="L314">		CBORObject errorResponseMap = CBORObject.NewMap();</span>
     	
     	// Prepare the 'sign_info' and 'ecdh_info' parameter,
 		// to possibly return it in a 4.00 (Bad Request) response        	
-<span class="nc" id="L288">		CBORObject signInfo = CBORObject.NewArray();</span>
-<span class="nc" id="L289">    	CBORObject ecdhInfo = CBORObject.NewArray();</span>
+<span class="nc" id="L318">		CBORObject signInfo = CBORObject.NewArray();</span>
+<span class="nc" id="L319">    	CBORObject ecdhInfo = CBORObject.NewArray();</span>
 			
     	// Retrieve the entry for the target group, using the last path segment of
     	// the URI path as the name of the OSCORE group
-<span class="nc" id="L293">    	GroupInfo targetedGroup = existingGroupInfo.get(this.getName());</span>
+<span class="nc" id="L323">    	GroupInfo targetedGroup = existingGroupInfo.get(this.getName());</span>
 		
     	// This should never happen if existing groups are maintained properly
-<span class="nc bnc" id="L296" title="All 2 branches missed.">    	if (targetedGroup == null) {</span>
-<span class="nc" id="L297">        	exchange.respond(CoAP.ResponseCode.SERVICE_UNAVAILABLE,</span>
+<span class="nc bnc" id="L326" title="All 2 branches missed.">    	if (targetedGroup == null) {</span>
+<span class="nc" id="L327">        	exchange.respond(CoAP.ResponseCode.SERVICE_UNAVAILABLE,</span>
         					 &quot;Error when retrieving material for the OSCORE group&quot;);
-<span class="nc" id="L299">        	return;</span>
+<span class="nc" id="L329">        	return;</span>
     	}
     	
-<span class="nc bnc" id="L302" title="All 2 branches missed.">    	if (!targetedGroup.getStatus()) {</span>
+<span class="nc bnc" id="L332" title="All 2 branches missed.">    	if (!targetedGroup.getStatus()) {</span>
     		// The group is currently inactive and no new members are admitted
-<span class="nc" id="L304">    		CBORObject responseMap = CBORObject.NewMap();</span>
+<span class="nc" id="L334">    		CBORObject responseMap = CBORObject.NewMap();</span>
     		
-<span class="nc" id="L306">    		CBORObject aceGroupcommError = CBORObject.NewMap();</span>
-<span class="nc" id="L307">    		aceGroupcommError.Add(0, GroupcommErrors.GROUP_NOT_ACTIVE);</span>
-<span class="nc" id="L308">    		responseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
-<span class="nc" id="L309">    		responseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.GROUP_NOT_ACTIVE]);</span>
+<span class="nc" id="L336">    		CBORObject aceGroupcommError = CBORObject.NewMap();</span>
+<span class="nc" id="L337">    		aceGroupcommError.Add(0, GroupcommErrors.GROUP_NOT_ACTIVE);</span>
+<span class="nc" id="L338">    		responseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
+<span class="nc" id="L339">    		responseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.GROUP_NOT_ACTIVE]);</span>
     		
-<span class="nc" id="L311">    		byte[] responsePayload = responseMap.EncodeToBytes();</span>
-<span class="nc" id="L312">    		exchange.respond(CoAP.ResponseCode.SERVICE_UNAVAILABLE,</span>
+<span class="nc" id="L341">    		byte[] responsePayload = responseMap.EncodeToBytes();</span>
+<span class="nc" id="L342">    		exchange.respond(CoAP.ResponseCode.SERVICE_UNAVAILABLE,</span>
     						 responsePayload,
     						 Constants.APPLICATION_CONCISE_PROBLEM_DETAILS_CBOR);
     		
-<span class="nc" id="L316">    		return;</span>
+<span class="nc" id="L346">    		return;</span>
     	}
     	
     	// The group mode is used
-<span class="nc bnc" id="L320" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_PAIRWISE_MODE_ONLY) {</span>
-<span class="nc" id="L321">			CBORObject signInfoEntry = CBORObject.NewArray();</span>
-<span class="nc" id="L322">			signInfoEntry.Add(CBORObject.FromObject(targetedGroup.getGroupName())); // 'id' element</span>
-<span class="nc" id="L323">			signInfoEntry.Add(targetedGroup.getSignAlg().AsCBOR()); // 'sign_alg' element</span>
+<span class="nc bnc" id="L350" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_PAIRWISE_MODE_ONLY) {</span>
+<span class="nc" id="L351">			CBORObject signInfoEntry = CBORObject.NewArray();</span>
+<span class="nc" id="L352">			signInfoEntry.Add(CBORObject.FromObject(targetedGroup.getGroupName())); // 'id' element</span>
+<span class="nc" id="L353">			signInfoEntry.Add(targetedGroup.getSignAlg().AsCBOR()); // 'sign_alg' element</span>
 			
 			// 'sign_parameters' element (The algorithm capabilities)
-<span class="nc" id="L326">	    	CBORObject arrayElem = targetedGroup.getSignParams().get(0);</span>
-<span class="nc bnc" id="L327" title="All 2 branches missed.">	    	if (arrayElem == null)</span>
-<span class="nc" id="L328">	    		signInfoEntry.Add(CBORObject.Null);</span>
+<span class="nc" id="L356">	    	CBORObject arrayElem = targetedGroup.getSignParams().get(0);</span>
+<span class="nc bnc" id="L357" title="All 2 branches missed.">	    	if (arrayElem == null)</span>
+<span class="nc" id="L358">	    		signInfoEntry.Add(CBORObject.Null);</span>
 	    	else
-<span class="nc" id="L330">	    		signInfoEntry.Add(arrayElem);</span>
+<span class="nc" id="L360">	    		signInfoEntry.Add(arrayElem);</span>
 	    	
 	    	// 'sign_key_parameters' element (The key type capabilities)
-<span class="nc" id="L333">	    	arrayElem = targetedGroup.getSignParams().get(1);</span>
-<span class="nc bnc" id="L334" title="All 2 branches missed.">	    	if (arrayElem == null)</span>
-<span class="nc" id="L335">	    		signInfoEntry.Add(CBORObject.Null);</span>
+<span class="nc" id="L363">	    	arrayElem = targetedGroup.getSignParams().get(1);</span>
+<span class="nc bnc" id="L364" title="All 2 branches missed.">	    	if (arrayElem == null)</span>
+<span class="nc" id="L365">	    		signInfoEntry.Add(CBORObject.Null);</span>
 	    	else
-<span class="nc" id="L337">	    		signInfoEntry.Add(arrayElem);</span>
+<span class="nc" id="L367">	    		signInfoEntry.Add(arrayElem);</span>
 	    	
 	    	// 'cred_fmt' element
-<span class="nc" id="L340">	    	signInfoEntry.Add(targetedGroup.getAuthCredFormat());</span>
-<span class="nc" id="L341">		    signInfo.Add(signInfoEntry);</span>
-<span class="nc" id="L342">		    errorResponseMap.Add(GroupcommParameters.SIGN_INFO, signInfo);</span>
+<span class="nc" id="L370">	    	signInfoEntry.Add(targetedGroup.getAuthCredFormat());</span>
+<span class="nc" id="L371">		    signInfo.Add(signInfoEntry);</span>
+<span class="nc" id="L372">		    errorResponseMap.Add(GroupcommParameters.SIGN_INFO, signInfo);</span>
     	}
     	
     	// The pairwise mode is used
-<span class="nc bnc" id="L346" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_GROUP_MODE_ONLY) {</span>
-<span class="nc" id="L347">			CBORObject ecdhInfoEntry = CBORObject.NewArray();</span>
-<span class="nc" id="L348">			ecdhInfoEntry.Add(CBORObject.FromObject(targetedGroup.getGroupName())); // 'id' element</span>
-<span class="nc" id="L349">			ecdhInfoEntry.Add(targetedGroup.getEcdhAlg().AsCBOR()); // 'ecdh_alg' element</span>
+<span class="nc bnc" id="L376" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_GROUP_MODE_ONLY) {</span>
+<span class="nc" id="L377">			CBORObject ecdhInfoEntry = CBORObject.NewArray();</span>
+<span class="nc" id="L378">			ecdhInfoEntry.Add(CBORObject.FromObject(targetedGroup.getGroupName())); // 'id' element</span>
+<span class="nc" id="L379">			ecdhInfoEntry.Add(targetedGroup.getEcdhAlg().AsCBOR()); // 'ecdh_alg' element</span>
 			
 			// 'ecdh_parameters' element (The algorithm capabilities)
-<span class="nc" id="L352">	    	CBORObject arrayElem = targetedGroup.getEcdhParams().get(0);</span>
-<span class="nc bnc" id="L353" title="All 2 branches missed.">	    	if (arrayElem == null)</span>
-<span class="nc" id="L354">	    		ecdhInfoEntry.Add(CBORObject.Null);</span>
+<span class="nc" id="L382">	    	CBORObject arrayElem = targetedGroup.getEcdhParams().get(0);</span>
+<span class="nc bnc" id="L383" title="All 2 branches missed.">	    	if (arrayElem == null)</span>
+<span class="nc" id="L384">	    		ecdhInfoEntry.Add(CBORObject.Null);</span>
 	    	else
-<span class="nc" id="L356">	    		ecdhInfoEntry.Add(arrayElem);</span>
+<span class="nc" id="L386">	    		ecdhInfoEntry.Add(arrayElem);</span>
 	    	
 	    	// 'ecdh_key_parameters' element (The key type capabilities)
-<span class="nc" id="L359">	    	arrayElem = targetedGroup.getEcdhParams().get(1);</span>
-<span class="nc bnc" id="L360" title="All 2 branches missed.">	    	if (arrayElem == null)</span>
-<span class="nc" id="L361">	    		ecdhInfoEntry.Add(CBORObject.Null);</span>
+<span class="nc" id="L389">	    	arrayElem = targetedGroup.getEcdhParams().get(1);</span>
+<span class="nc bnc" id="L390" title="All 2 branches missed.">	    	if (arrayElem == null)</span>
+<span class="nc" id="L391">	    		ecdhInfoEntry.Add(CBORObject.Null);</span>
 	    	else
-<span class="nc" id="L363">	    		ecdhInfoEntry.Add(arrayElem);</span>
+<span class="nc" id="L393">	    		ecdhInfoEntry.Add(arrayElem);</span>
 	    	
 	    	// 'cred_fmt' element
-<span class="nc" id="L366">	    	ecdhInfoEntry.Add(targetedGroup.getAuthCredFormat());</span>
-<span class="nc" id="L367">		    ecdhInfo.Add(ecdhInfoEntry);</span>
-<span class="nc" id="L368">		    errorResponseMap.Add(GroupcommParameters.ECDH_INFO, ecdhInfo);</span>
+<span class="nc" id="L396">	    	ecdhInfoEntry.Add(targetedGroup.getAuthCredFormat());</span>
+<span class="nc" id="L397">		    ecdhInfo.Add(ecdhInfoEntry);</span>
+<span class="nc" id="L398">		    errorResponseMap.Add(GroupcommParameters.ECDH_INFO, ecdhInfo);</span>
     	}
 	    
 	    
     	// The payload of the join request must be a CBOR Map
-<span class="nc bnc" id="L373" title="All 2 branches missed.">    	if (!joinRequest.getType().equals(CBORType.Map)) {</span>
-<span class="nc" id="L374">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L375">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L403" title="All 2 branches missed.">    	if (!joinRequest.getType().equals(CBORType.Map)) {</span>
+<span class="nc" id="L404">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L405">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
     						 errorResponsePayload,
     						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L378">    		return;</span>
+<span class="nc" id="L408">    		return;</span>
     	}
     		
     	// More steps follow:
@@ -390,443 +420,419 @@ public class GroupOSCOREGroupMembershipResource extends CoapResource {
     	// of the GroupOSCOREJoinValidator used as Scope/Audience Validator.
     	
     	// Retrieve scope
-<span class="nc" id="L393">    	CBORObject scope = joinRequest.get(CBORObject.FromObject(GroupcommParameters.SCOPE));</span>
+<span class="nc" id="L423">    	CBORObject scope = joinRequest.get(CBORObject.FromObject(GroupcommParameters.SCOPE));</span>
     	
     	// Scope must be included for joining OSCORE groups
-<span class="nc bnc" id="L396" title="All 2 branches missed.">    	if (scope == null) {</span>
-<span class="nc" id="L397">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L398">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L426" title="All 2 branches missed.">    	if (scope == null) {</span>
+<span class="nc" id="L427">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L428">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
     						 errorResponsePayload,
     						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L401">    		return;</span>
+<span class="nc" id="L431">    		return;</span>
     	}
     	// Scope must be wrapped in a binary string for joining OSCORE groups
-<span class="nc bnc" id="L404" title="All 2 branches missed.">    	if (!scope.getType().equals(CBORType.ByteString)) {</span>
-<span class="nc" id="L405">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L406">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L434" title="All 2 branches missed.">    	if (!scope.getType().equals(CBORType.ByteString)) {</span>
+<span class="nc" id="L435">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L436">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
     						 errorResponsePayload,
     						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L409">    		return;</span>
+<span class="nc" id="L439">    		return;</span>
         }
     	
-<span class="nc" id="L412">    	byte[] rawScope = scope.GetByteString();</span>
-<span class="nc" id="L413">    	CBORObject cborScope = CBORObject.DecodeFromBytes(rawScope);</span>
+<span class="nc" id="L442">    	byte[] rawScope = scope.GetByteString();</span>
+<span class="nc" id="L443">    	CBORObject cborScope = CBORObject.DecodeFromBytes(rawScope);</span>
     	
     	// Invalid scope format for joining OSCORE groups
-<span class="nc bnc" id="L416" title="All 2 branches missed.">    	if (!cborScope.getType().equals(CBORType.Array)) {</span>
-<span class="nc" id="L417">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L418">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L446" title="All 2 branches missed.">    	if (!cborScope.getType().equals(CBORType.Array)) {</span>
+<span class="nc" id="L447">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L448">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
     						 errorResponsePayload,
     						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L421">    		return;</span>
+<span class="nc" id="L451">    		return;</span>
         }
     	
     	// Invalid scope format for joining OSCORE groups
-<span class="nc bnc" id="L425" title="All 2 branches missed.">    	if (cborScope.size() != 2) {</span>
-<span class="nc" id="L426">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L427">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L455" title="All 2 branches missed.">    	if (cborScope.size() != 2) {</span>
+<span class="nc" id="L456">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L457">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
     						 errorResponsePayload,
     						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L430">    		return;</span>
+<span class="nc" id="L460">    		return;</span>
         }
     	
     	// Retrieve the name of the OSCORE group
-<span class="nc" id="L434">  	  	CBORObject scopeElement = cborScope.get(0);</span>
-<span class="nc bnc" id="L435" title="All 2 branches missed.">  	  	if (scopeElement.getType().equals(CBORType.TextString)) {</span>
-<span class="nc" id="L436">  	  		groupName = scopeElement.AsString();</span>
+<span class="nc" id="L464">  	  	CBORObject scopeElement = cborScope.get(0);</span>
+<span class="nc bnc" id="L465" title="All 2 branches missed.">  	  	if (scopeElement.getType().equals(CBORType.TextString)) {</span>
+<span class="nc" id="L466">  	  		groupName = scopeElement.AsString();</span>
 
   	  		// The group name in 'scope' is not pertinent for this group-membership resource
-<span class="nc bnc" id="L439" title="All 2 branches missed.">  	  		if (!groupName.equals(this.getName())) {</span>
-<span class="nc" id="L440">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L441">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L469" title="All 2 branches missed.">  	  		if (!groupName.equals(this.getName())) {</span>
+<span class="nc" id="L470">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L471">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
   								 errorResponsePayload,
   								 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L444">  				return;</span>
+<span class="nc" id="L474">  				return;</span>
   			}      	  		
   	  	}
   	  	// Invalid scope format for joining OSCORE groups
   	  	else {
-<span class="nc" id="L449">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L450">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L479">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L480">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
   	  				 		 errorResponsePayload,
   	  						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L453">    		return;</span>
+<span class="nc" id="L483">    		return;</span>
   	  	}
   	  	
   	  	// Retrieve the role or list of roles
-<span class="nc" id="L457">  	  	scopeElement = cborScope.get(1);</span>
+<span class="nc" id="L487">  	  	scopeElement = cborScope.get(1);</span>
   	  	
-<span class="nc" id="L459">  	  	int roleSet = 0;</span>
+<span class="nc" id="L489">  	  	int roleSet = 0;</span>
   	  	
-<span class="nc bnc" id="L461" title="All 2 branches missed.">    	if (scopeElement.getType().equals(CBORType.Integer)) {</span>
-<span class="nc" id="L462">    		roleSet = scopeElement.AsInt32();</span>
+<span class="nc bnc" id="L491" title="All 2 branches missed.">    	if (scopeElement.getType().equals(CBORType.Integer)) {</span>
+<span class="nc" id="L492">    		roleSet = scopeElement.AsInt32();</span>
     		
     		// Invalid format of roles
-<span class="nc bnc" id="L465" title="All 2 branches missed.">    		if (roleSet &lt; 0) {</span>
-<span class="nc" id="L466">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L467">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L495" title="All 2 branches missed.">    		if (roleSet &lt; 0) {</span>
+<span class="nc" id="L496">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L497">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
   	  							 errorResponsePayload,
   	  							 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L470">        		return;</span>
+<span class="nc" id="L500">        		return;</span>
     		}
  	  		// Invalid combination of roles
-<span class="nc bnc" id="L473" title="All 2 branches missed.">    		if(!GroupcommParameters.getValidGroupOSCORERoleCombinations().contains(roleSet)) {</span>
-<span class="nc" id="L474">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L475">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L503" title="All 2 branches missed.">    		if(!GroupcommParameters.getValidGroupOSCORERoleCombinations().contains(roleSet)) {</span>
+<span class="nc" id="L504">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L505">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
 									 errorResponsePayload,
 									 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L478">					return;</span>
+<span class="nc" id="L508">					return;</span>
     		}
-<span class="nc" id="L480">    		Set&lt;Integer&gt; roleIdSet = new HashSet&lt;Integer&gt;();</span>
+<span class="nc" id="L510">    		Set&lt;Integer&gt; roleIdSet = new HashSet&lt;Integer&gt;();</span>
     		try {
-<span class="nc" id="L482">        		roleIdSet = Util.getGroupOSCORERoles(roleSet);</span>
+<span class="nc" id="L512">        		roleIdSet = Util.getGroupOSCORERoles(roleSet);</span>
     		}
-<span class="nc" id="L484">    		catch(AceException e) {</span>
-<span class="nc" id="L485">    			System.err.println(e.getMessage());</span>
-<span class="nc" id="L486">    		}</span>
-<span class="nc" id="L487">    		short[] roleIdArray = new short[roleIdSet.size()];</span>
-<span class="nc" id="L488">    		int index = 0;</span>
-<span class="nc bnc" id="L489" title="All 2 branches missed.">    		for (Integer elem : roleIdSet)</span>
-<span class="nc" id="L490">    		    roleIdArray[index++] = elem.shortValue(); </span>
-<span class="nc bnc" id="L491" title="All 2 branches missed.">    		for (int i=0; i&lt;roleIdArray.length; i++) {</span>
-<span class="nc" id="L492">    			short roleIdentifier = roleIdArray[i];</span>
+<span class="nc" id="L514">    		catch(AceException e) {</span>
+<span class="nc" id="L515">    			System.err.println(e.getMessage());</span>
+<span class="nc" id="L516">    		}</span>
+<span class="nc" id="L517">    		short[] roleIdArray = new short[roleIdSet.size()];</span>
+<span class="nc" id="L518">    		int index = 0;</span>
+<span class="nc bnc" id="L519" title="All 2 branches missed.">    		for (Integer elem : roleIdSet)</span>
+<span class="nc" id="L520">    		    roleIdArray[index++] = elem.shortValue(); </span>
+<span class="nc bnc" id="L521" title="All 2 branches missed.">    		for (int i=0; i&lt;roleIdArray.length; i++) {</span>
+<span class="nc" id="L522">    			short roleIdentifier = roleIdArray[i];</span>
     			// Silently ignore unrecognized roles
-<span class="nc bnc" id="L494" title="All 2 branches missed.">    			if (roleIdentifier &lt; GroupcommParameters.GROUP_OSCORE_ROLES.length)</span>
-<span class="nc" id="L495">    				roles.add(GroupcommParameters.GROUP_OSCORE_ROLES[roleIdentifier]);</span>
+<span class="nc bnc" id="L524" title="All 2 branches missed.">    			if (roleIdentifier &lt; GroupcommParameters.GROUP_OSCORE_ROLES.length)</span>
+<span class="nc" id="L525">    				roles.add(GroupcommParameters.GROUP_OSCORE_ROLES[roleIdentifier]);</span>
     		}
     		  
-<span class="nc" id="L498">    	}</span>
+<span class="nc" id="L528">    	}</span>
   	  	
   	  	
     	// Invalid format of roles
   	  	else {
-<span class="nc" id="L503">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L504">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L533">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L534">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
   	  						 errorResponsePayload,
   	  						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L507">    		return;</span>
+<span class="nc" id="L537">    		return;</span>
   	  	}
     
     	// Check that the indicated roles for this group are actually allowed by the Access Token 
-<span class="nc" id="L511">    	boolean allowed = false;</span>
-<span class="nc" id="L512">    	int[] roleSetToken = Util.getGroupOSCORERolesFromToken(subject, groupName);</span>
-<span class="nc bnc" id="L513" title="All 2 branches missed.">    	if (roleSetToken == null) {</span>
-<span class="nc" id="L514">    		exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
+<span class="nc" id="L541">    	boolean allowed = false;</span>
+<span class="nc" id="L542">    	int[] roleSetToken = Util.getGroupOSCORERolesFromToken(subject, groupName);</span>
+<span class="nc bnc" id="L543" title="All 2 branches missed.">    	if (roleSetToken == null) {</span>
+<span class="nc" id="L544">    		exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
     						 &quot;Error when retrieving allowed roles from Access Tokens&quot;);
-<span class="nc" id="L516">    		return;</span>
+<span class="nc" id="L546">    		return;</span>
     	}
     	else {
-<span class="nc bnc" id="L519" title="All 2 branches missed.">    		for (int index = 0; index &lt; roleSetToken.length; index++) {</span>
-<span class="nc bnc" id="L520" title="All 2 branches missed.">        		if ((roleSet &amp; roleSetToken[index]) == roleSet) {</span>
+<span class="nc bnc" id="L549" title="All 2 branches missed.">    		for (int index = 0; index &lt; roleSetToken.length; index++) {</span>
+<span class="nc bnc" id="L550" title="All 2 branches missed.">        		if ((roleSet &amp; roleSetToken[index]) == roleSet) {</span>
         			// 'scope' in at least one Access Token admits all the roles indicated
         			// for this group in the Joining Request
-<span class="nc" id="L523">        			allowed = true;</span>
-<span class="nc" id="L524">        			break;</span>
+<span class="nc" id="L553">        			allowed = true;</span>
+<span class="nc" id="L554">        			break;</span>
         		}
     		}	
     	}
     	
-<span class="nc bnc" id="L529" title="All 2 branches missed.">    	if (!allowed) {</span>
-<span class="nc" id="L530">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L531">    		exchange.respond(CoAP.ResponseCode.FORBIDDEN,</span>
+<span class="nc bnc" id="L559" title="All 2 branches missed.">    	if (!allowed) {</span>
+<span class="nc" id="L560">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L561">    		exchange.respond(CoAP.ResponseCode.FORBIDDEN,</span>
     						 errorResponsePayload,
     						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L534">    		return;</span>
+<span class="nc" id="L564">    		return;</span>
     	}
     	
 		// Retrieve the nonce from the Client
-<span class="nc" id="L538">		CBORObject cnonce = joinRequest.get(CBORObject.FromObject(GroupcommParameters.CNONCE));</span>
+<span class="nc" id="L568">		CBORObject cnonce = joinRequest.get(CBORObject.FromObject(GroupcommParameters.CNONCE));</span>
     	
 		// A client nonce must be included for proof-of-possession for joining OSCORE groups
-<span class="nc bnc" id="L541" title="All 2 branches missed.">    	if (cnonce == null) {</span>
-<span class="nc" id="L542">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L543">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST, errorResponsePayload,</span>
+<span class="nc bnc" id="L571" title="All 2 branches missed.">    	if (cnonce == null) {</span>
+<span class="nc" id="L572">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L573">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST, errorResponsePayload,</span>
     						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L545">    		return;</span>
+<span class="nc" id="L575">    		return;</span>
     	}
 
     	// The client nonce must be wrapped in a binary string for joining OSCORE groups
-<span class="nc bnc" id="L549" title="All 2 branches missed.">    	if (!cnonce.getType().equals(CBORType.ByteString)) {</span>
-<span class="nc" id="L550">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L551">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST, errorResponsePayload,</span>
+<span class="nc bnc" id="L579" title="All 2 branches missed.">    	if (!cnonce.getType().equals(CBORType.ByteString)) {</span>
+<span class="nc" id="L580">    		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L581">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST, errorResponsePayload,</span>
     						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L553">    		return;</span>
+<span class="nc" id="L583">    		return;</span>
         }
     	
-<span class="nc" id="L556">    	byte[] serializedCNonceCBOR = cnonce.EncodeToBytes();</span>
+<span class="nc" id="L586">    	byte[] serializedCNonceCBOR = cnonce.EncodeToBytes();</span>
     	
     	// Retrieve 'get_creds'
     	// If present, this parameter must be a CBOR array or the CBOR simple value Null
-<span class="nc" id="L560">    	CBORObject getCreds = joinRequest.get(CBORObject.FromObject((GroupcommParameters.GET_CREDS)));</span>
-<span class="nc bnc" id="L561" title="All 2 branches missed.">    	if (getCreds != null) {</span>
+<span class="nc" id="L590">    	CBORObject getCreds = joinRequest.get(CBORObject.FromObject((GroupcommParameters.GET_CREDS)));</span>
+<span class="nc bnc" id="L591" title="All 2 branches missed.">    	if (getCreds != null) {</span>
     		
     		// Invalid format of 'get_creds'
-<span class="nc bnc" id="L564" title="All 4 branches missed.">    		if (!getCreds.getType().equals(CBORType.Array) &amp;&amp; !getCreds.equals(CBORObject.Null)) {</span>
-<span class="nc" id="L565">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L566">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L594" title="All 4 branches missed.">    		if (!getCreds.getType().equals(CBORType.Array) &amp;&amp; !getCreds.equals(CBORObject.Null)) {</span>
+<span class="nc" id="L595">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L596">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
     							 errorResponsePayload,
     							 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L569">        		return;</span>
+<span class="nc" id="L599">        		return;</span>
     		}
 
     		// Invalid format of 'get_creds'
-<span class="nc bnc" id="L573" title="All 2 branches missed.">    		if (getCreds.getType().equals(CBORType.Array)) {</span>
-<span class="nc bnc" id="L574" title="All 2 branches missed.">        		if ( getCreds.size() != 3 ||</span>
-<span class="nc bnc" id="L575" title="All 2 branches missed.">        	        !getCreds.get(0).getType().equals(CBORType.Boolean) ||</span>
-<span class="nc bnc" id="L576" title="All 2 branches missed.">        	         getCreds.get(0).AsBoolean() != true ||</span>
-<span class="nc bnc" id="L577" title="All 2 branches missed.">        			!getCreds.get(1).getType().equals(CBORType.Array) ||</span>
-<span class="nc bnc" id="L578" title="All 2 branches missed.">        			!getCreds.get(2).getType().equals(CBORType.Array) || </span>
-<span class="nc bnc" id="L579" title="All 2 branches missed.">        			 getCreds.get(2).size() != 0) {</span>
+<span class="nc bnc" id="L603" title="All 2 branches missed.">    		if (getCreds.getType().equals(CBORType.Array)) {</span>
+<span class="nc bnc" id="L604" title="All 2 branches missed.">        		if ( getCreds.size() != 3 ||</span>
+<span class="nc bnc" id="L605" title="All 2 branches missed.">        	        !getCreds.get(0).getType().equals(CBORType.Boolean) ||</span>
+<span class="nc bnc" id="L606" title="All 2 branches missed.">        	         getCreds.get(0).AsBoolean() != true ||</span>
+<span class="nc bnc" id="L607" title="All 2 branches missed.">        			!getCreds.get(1).getType().equals(CBORType.Array) ||</span>
+<span class="nc bnc" id="L608" title="All 2 branches missed.">        			!getCreds.get(2).getType().equals(CBORType.Array) || </span>
+<span class="nc bnc" id="L609" title="All 2 branches missed.">        			 getCreds.get(2).size() != 0) {</span>
             		
-<span class="nc" id="L581">            		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L582">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L611">            		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L612">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
         							 errorResponsePayload,
         							 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L585">            		return;</span>
+<span class="nc" id="L615">            		return;</span>
             		
         		}
     		}
 
     		// Invalid format of 'get_creds'
-<span class="nc bnc" id="L591" title="All 2 branches missed.">    		if (getCreds.getType().equals(CBORType.Array)) {</span>
-<span class="nc bnc" id="L592" title="All 2 branches missed.">    			for (int i = 0; i &lt; getCreds.get(1).size(); i++) {</span>
+<span class="nc bnc" id="L621" title="All 2 branches missed.">    		if (getCreds.getType().equals(CBORType.Array)) {</span>
+<span class="nc bnc" id="L622" title="All 2 branches missed.">    			for (int i = 0; i &lt; getCreds.get(1).size(); i++) {</span>
     				// Possible elements of the first array have to be all integers and
     				// express a valid combination of roles encoded in the AIF data model
-<span class="nc bnc" id="L595" title="All 2 branches missed.">    				if (!getCreds.get(1).get(i).getType().equals(CBORType.Integer) ||</span>
-<span class="nc bnc" id="L596" title="All 2 branches missed.">    					!GroupcommParameters.getValidGroupOSCORERoleCombinations().contains(getCreds.get(1).get(i).AsInt32())) {</span>
+<span class="nc bnc" id="L625" title="All 2 branches missed.">    				if (!getCreds.get(1).get(i).getType().equals(CBORType.Integer) ||</span>
+<span class="nc bnc" id="L626" title="All 2 branches missed.">    					!GroupcommParameters.getValidGroupOSCORERoleCombinations().contains(getCreds.get(1).get(i).AsInt32())) {</span>
     					
-<span class="nc" id="L598">                		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L599">						exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L628">                		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L629">						exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
             							 errorResponsePayload,
             							 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L602">                		return;</span>
+<span class="nc" id="L632">                		return;</span>
     					
     				}
     			}
     		}
 
-<span class="nc" id="L608">    		provideAuthCreds = true;</span>
+<span class="nc" id="L638">    		provideAuthCreds = true;</span>
     		
     	}
     	
     	// Retrieve the entry for the target OSCORE group, using the group name
-<span class="nc" id="L613">    	GroupInfo myGroup = existingGroupInfo.get(groupName);</span>
+<span class="nc" id="L643">    	GroupInfo myGroup = existingGroupInfo.get(groupName);</span>
     	
-<span class="nc" id="L615">    	String nodeName = null;</span>
-<span class="nc" id="L616">    	byte[] senderId = null;</span>
-<span class="nc" id="L617">        int signKeyCurve = 0;</span>
+<span class="nc" id="L645">    	String nodeName = null;</span>
+<span class="nc" id="L646">    	byte[] senderId = null;</span>
+<span class="nc" id="L647">        int signKeyCurve = 0;</span>
 
-		// If the subject is re-joining (e.g. after a crash without a clean leave),
-		// free their old Sender ID now so that hardcoded IDs (0x11, 0x22) can be
-		// re-allocated below before the generic random-assignment fallback runs.
-<span class="nc bnc" id="L622" title="All 2 branches missed.">		if (myGroup.isGroupMember(subject)) {</span>
-<span class="nc" id="L623">			byte[] oldSenderId = myGroup.getGroupMemberSenderId(subject).GetByteString();</span>
-<span class="nc" id="L624">			myGroup.deallocateSenderId(oldSenderId);</span>
-		}
+		// Assign a Sender ID to the joining node, unless it is a monitor
+<span class="nc" id="L650">		CBORObject clientCred = joinRequest.get(CBORObject.FromObject(GroupcommParameters.CLIENT_CRED));</span>
+<span class="nc" id="L651">		byte[] clientCredBytes = null;</span>
 
-		// === Ensure Client1 and Client2 get specific Sender IDs
-<span class="nc" id="L628">		CBORObject clientCred = joinRequest.get(CBORObject.FromObject(GroupcommParameters.CLIENT_CRED));</span>
-<span class="nc" id="L629">		System.out.println(&quot;clientCred: &quot; + Utils.toHexString(clientCred.EncodeToBytes()));</span>
+<span class="nc bnc" id="L653" title="All 2 branches missed.">		if (roleSet != (1 &lt;&lt; GroupcommParameters.GROUP_OSCORE_MONITOR)) {</span>
 
-<span class="nc" id="L631">		byte[] clientCredBytes = clientCred.EncodeToBytes();</span>
-<span class="nc" id="L632">		byte[] expectedClient1 = StringUtil.hex2ByteArray(</span>
-				&quot;585aa20267436c69656e743108a101a501020327200122582064ce3dd128cc4efa6de209be8abd111c7272f612c2db654057b6ec00fbfb06842158201adb2ab6af48f17c9877cf77db4fa39dc0923fbe215e576fe6f790b1ff2cbc96&quot;);
-<span class="nc" id="L634">		byte[] expectedClient2 = StringUtil.hex2ByteArray(</span>
-				&quot;5837a20267436c69656e743208a101a4010103272006215820c80240e84f3cb886d841da6f71140f8578e7e27808672df08521830ae1300f54&quot;);
-
-		// Compare
-<span class="nc" id="L638">		boolean assigned = false;</span>
-<span class="nc" id="L639">		byte[] client1Sid = new byte[] { 0x11 };</span>
-<span class="nc" id="L640">		byte[] client2Sid = new byte[] { 0x22 };</span>
-<span class="nc bnc" id="L641" title="All 2 branches missed.">		if (Arrays.equals(clientCredBytes, expectedClient1)) {</span>
-<span class="nc" id="L642">			System.out.println(&quot;clientCred matched client1! Assign specific Sender ID.&quot;);</span>
-<span class="nc" id="L643">			senderId = client1Sid;</span>
-<span class="nc" id="L644">			assigned = myGroup.allocateSenderId(senderId);</span>
-<span class="nc bnc" id="L645" title="All 2 branches missed.">			if (!assigned) {</span>
-<span class="nc" id="L646">				System.err.println(&quot;Client1 Sender ID already in use!&quot;);</span>
+			// Check if a pool of Sender IDs is defined for the authentication credential of the joining node
+<span class="nc" id="L656">			String poolKey = null;</span>
+<span class="nc bnc" id="L657" title="All 4 branches missed.">			if (clientCred != null &amp;&amp; clientCred.getType() == CBORType.ByteString) {</span>
+<span class="nc" id="L658">				poolKey = StringUtil.byteArray2Hex(clientCred.GetByteString());</span>
 			}
-<span class="nc bnc" id="L648" title="All 2 branches missed.">		} else if (Arrays.equals(clientCredBytes, expectedClient2)) {</span>
-<span class="nc" id="L649">			System.out.println(&quot;clientCred matched client2! Assign specific Sender ID.&quot;);</span>
-<span class="nc" id="L650">			senderId = client2Sid;</span>
-<span class="nc" id="L651">			assigned = myGroup.allocateSenderId(senderId);</span>
-<span class="nc bnc" id="L652" title="All 2 branches missed.">			if (!assigned) {</span>
-<span class="nc" id="L653">				System.err.println(&quot;Client2 Sender ID already in use!&quot;);</span>
+
+<span class="nc bnc" id="L661" title="All 4 branches missed.">			if (poolKey != null &amp;&amp; senderIdPools.containsKey(poolKey)) {</span>
+				// Assign the next Sender ID in the pool of the joining node. The Sender IDs
+				// of a pool are assigned in order and never twice, also if the node re-joins.
+<span class="nc bnc" id="L664" title="All 2 branches missed.">				int next = nextInSenderIdPool.containsKey(poolKey) ? nextInSenderIdPool.get(poolKey) : 0;</span>
+<span class="nc bnc" id="L665" title="All 4 branches missed.">				while (senderId == null &amp;&amp; next &lt; senderIdPoolSize) {</span>
+<span class="nc" id="L666">					byte[] candidate = new byte[] { (byte) (senderIdPools.get(poolKey) + next) };</span>
+<span class="nc" id="L667">					next++;</span>
+<span class="nc bnc" id="L668" title="All 2 branches missed.">					if (myGroup.allocateSenderId(candidate)) {</span>
+<span class="nc" id="L669">						senderId = candidate;</span>
+					}
+<span class="nc" id="L671">				}</span>
+<span class="nc" id="L672">				nextInSenderIdPool.put(poolKey, next);</span>
+<span class="nc" id="L673">			}</span>
+			else {
+				// No pool is defined for the joining node. Assign the next available Sender ID.
+<span class="nc" id="L676">				senderId = myGroup.allocateSenderId();</span>
 			}
 		}
-		// === Ensure Client1 and Client2 get specific Sender IDs
 
-    	// Assign a Sender ID to the joining node, unless it is a monitor
-<span class="nc bnc" id="L659" title="All 4 branches missed.">		if (!assigned &amp;&amp; (roleSet != (1 &lt;&lt; GroupcommParameters.GROUP_OSCORE_MONITOR))) {</span>
-			// Allocate random Sender ID
-<span class="nc" id="L661">			senderId = new byte[1];</span>
-<span class="nc bnc" id="L662" title="All 2 branches missed.">			while (!assigned) {</span>
-<span class="nc" id="L663">				new Random().nextBytes(senderId);</span>
-
-				// Avoid 0x11 and 0x22
-<span class="nc bnc" id="L666" title="All 4 branches missed.">				if (Arrays.equals(senderId, client1Sid) || Arrays.equals(senderId, client2Sid)) {</span>
-<span class="nc" id="L667">					continue; // pick another one</span>
-				}
-
-<span class="nc" id="L670">				assigned = myGroup.allocateSenderId(senderId);</span>
-			}
-    	}
-
-<span class="nc bnc" id="L674" title="All 2 branches missed.">    	if (senderId == null) {</span>
+<span class="nc bnc" id="L680" title="All 2 branches missed.">    	if (senderId == null) {</span>
     		// All possible values are already in use for this OSCORE group
-<span class="nc" id="L676">    		CBORObject responseMap = CBORObject.NewMap();</span>
+<span class="nc" id="L682">    		CBORObject responseMap = CBORObject.NewMap();</span>
     		
-<span class="nc" id="L678">    		CBORObject aceGroupcommError = CBORObject.NewMap();</span>
-<span class="nc" id="L679">    		aceGroupcommError.Add(0, GroupcommErrors.UNAVAILABLE_INDIVIDUAL_KEYING_MATERIAL);</span>
-<span class="nc" id="L680">    		responseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
-<span class="nc" id="L681">    		responseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.UNAVAILABLE_INDIVIDUAL_KEYING_MATERIAL]);</span>
+<span class="nc" id="L684">    		CBORObject aceGroupcommError = CBORObject.NewMap();</span>
+<span class="nc" id="L685">    		aceGroupcommError.Add(0, GroupcommErrors.UNAVAILABLE_INDIVIDUAL_KEYING_MATERIAL);</span>
+<span class="nc" id="L686">    		responseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
+<span class="nc" id="L687">    		responseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.UNAVAILABLE_INDIVIDUAL_KEYING_MATERIAL]);</span>
 
-<span class="nc" id="L683">    		byte[] responsePayload = responseMap.EncodeToBytes();</span>
-<span class="nc" id="L684">    		exchange.respond(CoAP.ResponseCode.SERVICE_UNAVAILABLE,</span>
+<span class="nc" id="L689">    		byte[] responsePayload = responseMap.EncodeToBytes();</span>
+<span class="nc" id="L690">    		exchange.respond(CoAP.ResponseCode.SERVICE_UNAVAILABLE,</span>
     						 responsePayload,
     						 Constants.APPLICATION_CONCISE_PROBLEM_DETAILS_CBOR);
     		
-<span class="nc" id="L688">    		return;</span>
+<span class="nc" id="L694">    		return;</span>
     	}
     	
-<span class="nc" id="L691">    	nodeName = myGroup.allocateNodeName(senderId);</span>
+<span class="nc" id="L697">    	nodeName = myGroup.allocateNodeName(senderId);</span>
     	
-<span class="nc bnc" id="L693" title="All 2 branches missed.">    	if (nodeName == null) {</span>
-<span class="nc" id="L694">    		exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR, &quot;Error when assigning a node name&quot;);</span>
-<span class="nc" id="L695">    		return;</span>
+<span class="nc bnc" id="L699" title="All 2 branches missed.">    	if (nodeName == null) {</span>
+<span class="nc" id="L700">    		exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR, &quot;Error when assigning a node name&quot;);</span>
+<span class="nc" id="L701">    		return;</span>
     	}
 
     	// Retrieve 'client_cred'
-<span class="nc" id="L699">		clientCred = joinRequest.get(CBORObject.FromObject(GroupcommParameters.CLIENT_CRED));</span>
+<span class="nc" id="L705">		clientCred = joinRequest.get(CBORObject.FromObject(GroupcommParameters.CLIENT_CRED));</span>
     	
-<span class="nc bnc" id="L701" title="All 4 branches missed.">    	if (clientCred == null &amp;&amp; (roleSet != (1 &lt;&lt; GroupcommParameters.GROUP_OSCORE_MONITOR))) {</span>
+<span class="nc bnc" id="L707" title="All 4 branches missed.">    	if (clientCred == null &amp;&amp; (roleSet != (1 &lt;&lt; GroupcommParameters.GROUP_OSCORE_MONITOR))) {</span>
     		
     		// TODO: check if the Group Manager already owns this client's public key
     		
     	}
-<span class="nc bnc" id="L706" title="All 4 branches missed.">    	if (clientCred == null &amp;&amp; (roleSet != (1 &lt;&lt; GroupcommParameters.GROUP_OSCORE_MONITOR))) {</span>
-<span class="nc" id="L707">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L712" title="All 4 branches missed.">    	if (clientCred == null &amp;&amp; (roleSet != (1 &lt;&lt; GroupcommParameters.GROUP_OSCORE_MONITOR))) {</span>
+<span class="nc" id="L713">			exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
     						 &quot;A public key was neither provided nor found as already stored&quot;);
-<span class="nc" id="L709">    		return;</span>
+<span class="nc" id="L715">    		return;</span>
     	}
     	
     	// Process the public key of the joining node
-<span class="nc bnc" id="L713" title="All 2 branches missed.">    	else if (roleSet != (1 &lt;&lt; GroupcommParameters.GROUP_OSCORE_MONITOR)) {</span>
+<span class="nc bnc" id="L719" title="All 2 branches missed.">    	else if (roleSet != (1 &lt;&lt; GroupcommParameters.GROUP_OSCORE_MONITOR)) {</span>
     		
-<span class="nc" id="L715">    		OneKey publicKey = null;</span>
-<span class="nc" id="L716">    		boolean valid = false;</span>
+<span class="nc" id="L721">    		OneKey publicKey = null;</span>
+<span class="nc" id="L722">    		boolean valid = false;</span>
     		
-<span class="nc bnc" id="L718" title="All 2 branches missed.">    		if (clientCred.getType() != CBORType.ByteString) {</span>
-<span class="nc" id="L719">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc bnc" id="L724" title="All 2 branches missed.">    		if (clientCred.getType() != CBORType.ByteString) {</span>
+<span class="nc" id="L725">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
 						 			 &quot;The parameter 'client_cred' must be a CBOR byte string&quot;);
-<span class="nc" id="L721">        		return;</span>
+<span class="nc" id="L727">        		return;</span>
     		}
     		
-<span class="nc" id="L724">			clientCredBytes = clientCred.GetByteString();</span>
-<span class="nc bnc" id="L725" title="All 4 branches missed.">    		switch(myGroup.getAuthCredFormat()) {</span>
+<span class="nc" id="L730">			clientCredBytes = clientCred.GetByteString();</span>
+<span class="nc bnc" id="L731" title="All 4 branches missed.">    		switch(myGroup.getAuthCredFormat()) {</span>
     		    case Constants.COSE_HEADER_PARAM_KCCS:
-<span class="nc" id="L727">    		        CBORObject ccs = CBORObject.DecodeFromBytes(clientCredBytes);</span>
-<span class="nc bnc" id="L728" title="All 2 branches missed.">    		        if (ccs.getType() == CBORType.Map) {</span>
+<span class="nc" id="L733">    		        CBORObject ccs = CBORObject.DecodeFromBytes(clientCredBytes);</span>
+<span class="nc bnc" id="L734" title="All 2 branches missed.">    		        if (ccs.getType() == CBORType.Map) {</span>
     		            // Retrieve the public key from the CCS
-<span class="nc" id="L730">    		            publicKey = Util.ccsToOneKey(ccs);</span>
-<span class="nc" id="L731">    		            valid = true;</span>
+<span class="nc" id="L736">    		            publicKey = Util.ccsToOneKey(ccs);</span>
+<span class="nc" id="L737">    		            valid = true;</span>
     		        }
     		        else {
-<span class="nc" id="L734">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L740">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
 					 			 &quot;Invalid format of authentication credential&quot;);
-<span class="nc" id="L736">    	        		return;</span>
+<span class="nc" id="L742">    	        		return;</span>
     		        }
     		        break;
     		    case Constants.COSE_HEADER_PARAM_KCWT:
-<span class="nc" id="L740">    		        CBORObject cwt = CBORObject.DecodeFromBytes(clientCredBytes);</span>
-<span class="nc bnc" id="L741" title="All 2 branches missed.">    		        if (cwt.getType() == CBORType.Array) {</span>
+<span class="nc" id="L746">    		        CBORObject cwt = CBORObject.DecodeFromBytes(clientCredBytes);</span>
+<span class="nc bnc" id="L747" title="All 2 branches missed.">    		        if (cwt.getType() == CBORType.Array) {</span>
     		            // Retrieve the public key from the CWT
     		            // TODO
     		        }
     		        else {
-<span class="nc" id="L746">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L752">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
 					 			 &quot;Invalid format of authentication credential&quot;);
-<span class="nc" id="L748">    	        		return;</span>
+<span class="nc" id="L754">    	        		return;</span>
     		        }
     		        break;
     		    case Constants.COSE_HEADER_PARAM_X5CHAIN:
     		        // Retrieve the public key from the certificate
-<span class="nc bnc" id="L753" title="All 2 branches missed.">    		        if (clientCred.getType() == CBORType.ByteString) {</span>
+<span class="nc bnc" id="L759" title="All 2 branches missed.">    		        if (clientCred.getType() == CBORType.ByteString) {</span>
     		            // TODO
     		        }
     		        else {
-<span class="nc" id="L757">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L763">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
 					 			 &quot;Invalid format of authentication credential&quot;);
-<span class="nc" id="L759">    	        		return;</span>
+<span class="nc" id="L765">    	        		return;</span>
     		        }
     		        break;
     		    default:
-<span class="nc" id="L763">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L769">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
 				 			 &quot;Invalid format of authentication credential&quot;);
-<span class="nc" id="L765">	        		return;</span>
+<span class="nc" id="L771">	        		return;</span>
     		}
-<span class="nc bnc" id="L767" title="All 4 branches missed.">    		if (publicKey == null ||  valid == false) {</span>
-<span class="nc" id="L768">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L769">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST, errorResponsePayload,</span>
+<span class="nc bnc" id="L773" title="All 4 branches missed.">    		if (publicKey == null ||  valid == false) {</span>
+<span class="nc" id="L774">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L775">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST, errorResponsePayload,</span>
         						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L771">        		return;</span>
+<span class="nc" id="L777">        		return;</span>
     		}
     		
     		        		
     		// Sanity check on the type of public key        		
-<span class="nc bnc" id="L776" title="All 2 branches missed.">    		if (myGroup.getSignAlg().equals(AlgorithmID.ECDSA_256) ||</span>
-<span class="nc bnc" id="L777" title="All 2 branches missed.">    		    myGroup.getSignAlg().equals(AlgorithmID.ECDSA_384) ||</span>
-<span class="nc bnc" id="L778" title="All 2 branches missed.">    		    myGroup.getSignAlg().equals(AlgorithmID.ECDSA_512)) {</span>
+<span class="nc bnc" id="L782" title="All 2 branches missed.">    		if (myGroup.getSignAlg().equals(AlgorithmID.ECDSA_256) ||</span>
+<span class="nc bnc" id="L783" title="All 2 branches missed.">    		    myGroup.getSignAlg().equals(AlgorithmID.ECDSA_384) ||</span>
+<span class="nc bnc" id="L784" title="All 2 branches missed.">    		    myGroup.getSignAlg().equals(AlgorithmID.ECDSA_512)) {</span>
     			
     			// Invalid public key format
-<span class="nc" id="L781">    			if (!publicKey.get(KeyKeys.KeyType).</span>
-<span class="nc bnc" id="L782" title="All 2 branches missed.">    					equals(myGroup.getSignParams().get(0).get(0)) || // alg capability: key type</span>
-<span class="nc" id="L783">               		!publicKey.get(KeyKeys.KeyType).</span>
-<span class="nc bnc" id="L784" title="All 2 branches missed.">               			equals(myGroup.getSignParams().get(1).get(0)) || // key capability: key type</span>
-<span class="nc" id="L785">               		!publicKey.get(KeyKeys.EC2_Curve).</span>
-<span class="nc bnc" id="L786" title="All 2 branches missed.">               			equals(myGroup.getSignParams().get(1).get(1)))   // key capability: curve</span>
+<span class="nc" id="L787">    			if (!publicKey.get(KeyKeys.KeyType).</span>
+<span class="nc bnc" id="L788" title="All 2 branches missed.">    					equals(myGroup.getSignParams().get(0).get(0)) || // alg capability: key type</span>
+<span class="nc" id="L789">               		!publicKey.get(KeyKeys.KeyType).</span>
+<span class="nc bnc" id="L790" title="All 2 branches missed.">               			equals(myGroup.getSignParams().get(1).get(0)) || // key capability: key type</span>
+<span class="nc" id="L791">               		!publicKey.get(KeyKeys.EC2_Curve).</span>
+<span class="nc bnc" id="L792" title="All 2 branches missed.">               			equals(myGroup.getSignParams().get(1).get(1)))   // key capability: curve</span>
     			{ 
     					
-<span class="nc" id="L789">            			myGroup.deallocateSenderId(senderId);</span>
+<span class="nc" id="L795">            			myGroup.deallocateSenderId(senderId);</span>
             			
-<span class="nc" id="L791">            			CBORObject aceGroupcommError = CBORObject.NewMap();</span>
-<span class="nc" id="L792">            			aceGroupcommError.Add(0, GroupcommErrors.INCOMPATIBLE_CRED);</span>
-<span class="nc" id="L793">            			errorResponseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
-<span class="nc" id="L794">            			errorResponseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.INCOMPATIBLE_CRED]);</span>
+<span class="nc" id="L797">            			CBORObject aceGroupcommError = CBORObject.NewMap();</span>
+<span class="nc" id="L798">            			aceGroupcommError.Add(0, GroupcommErrors.INCOMPATIBLE_CRED);</span>
+<span class="nc" id="L799">            			errorResponseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
+<span class="nc" id="L800">            			errorResponseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.INCOMPATIBLE_CRED]);</span>
             			
-<span class="nc" id="L796">                		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L797">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L802">                		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L803">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
                 						 errorResponsePayload,
                 						 Constants.APPLICATION_CONCISE_PROBLEM_DETAILS_CBOR);
-<span class="nc" id="L800">            			return;</span>
+<span class="nc" id="L806">            			return;</span>
                     		
             	}
 
     		}
     		
-<span class="nc bnc" id="L806" title="All 2 branches missed.">    		if (myGroup.getSignAlg().equals(AlgorithmID.EDDSA)) {</span>
+<span class="nc bnc" id="L812" title="All 2 branches missed.">    		if (myGroup.getSignAlg().equals(AlgorithmID.EDDSA)) {</span>
     			
     			// Invalid public key format
-<span class="nc" id="L809">    			if (!publicKey.get(KeyKeys.KeyType).</span>
-<span class="nc bnc" id="L810" title="All 2 branches missed.">    					equals(myGroup.getSignParams().get(0).get(0)) || // alg capability: key type</span>
-<span class="nc" id="L811">           			!publicKey.get(KeyKeys.KeyType).</span>
-<span class="nc bnc" id="L812" title="All 2 branches missed.">           				equals(myGroup.getSignParams().get(1).get(0)) || // key capability: key type</span>
-<span class="nc" id="L813">           			!publicKey.get(KeyKeys.OKP_Curve).</span>
-<span class="nc bnc" id="L814" title="All 2 branches missed.">           				equals(myGroup.getSignParams().get(1).get(1)))   // key capability: curve</span>
+<span class="nc" id="L815">    			if (!publicKey.get(KeyKeys.KeyType).</span>
+<span class="nc bnc" id="L816" title="All 2 branches missed.">    					equals(myGroup.getSignParams().get(0).get(0)) || // alg capability: key type</span>
+<span class="nc" id="L817">           			!publicKey.get(KeyKeys.KeyType).</span>
+<span class="nc bnc" id="L818" title="All 2 branches missed.">           				equals(myGroup.getSignParams().get(1).get(0)) || // key capability: key type</span>
+<span class="nc" id="L819">           			!publicKey.get(KeyKeys.OKP_Curve).</span>
+<span class="nc bnc" id="L820" title="All 2 branches missed.">           				equals(myGroup.getSignParams().get(1).get(1)))   // key capability: curve</span>
     			{
 	            			
-<span class="nc" id="L817">						myGroup.deallocateSenderId(senderId);</span>
+<span class="nc" id="L823">						myGroup.deallocateSenderId(senderId);</span>
 
-<span class="nc" id="L819">						CBORObject aceGroupcommError = CBORObject.NewMap();</span>
-<span class="nc" id="L820">						aceGroupcommError.Add(0, GroupcommErrors.INCOMPATIBLE_CRED);</span>
-<span class="nc" id="L821">						errorResponseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
-<span class="nc" id="L822">						errorResponseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.INCOMPATIBLE_CRED]);</span>
+<span class="nc" id="L825">						CBORObject aceGroupcommError = CBORObject.NewMap();</span>
+<span class="nc" id="L826">						aceGroupcommError.Add(0, GroupcommErrors.INCOMPATIBLE_CRED);</span>
+<span class="nc" id="L827">						errorResponseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
+<span class="nc" id="L828">						errorResponseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.INCOMPATIBLE_CRED]);</span>
 						
-<span class="nc" id="L824">                		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L825">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L830">                		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L831">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
                 						 errorResponsePayload,
                 						 Constants.APPLICATION_CONCISE_PROBLEM_DETAILS_CBOR);
                 		
-<span class="nc" id="L829">            			return;</span>
+<span class="nc" id="L835">            			return;</span>
                 		
         		}
     				
@@ -834,85 +840,85 @@ public class GroupOSCOREGroupMembershipResource extends CoapResource {
         	        		
     		// Check the proof-of-possession evidence over
         	// (scope | rsnonce | cnonce), using the Client's public key
-<span class="nc" id="L837">        	CBORObject clientPopEvidence = joinRequest.</span>
-<span class="nc" id="L838">        				get(CBORObject.FromObject(GroupcommParameters.CLIENT_CRED_VERIFY));</span>
+<span class="nc" id="L843">        	CBORObject clientPopEvidence = joinRequest.</span>
+<span class="nc" id="L844">        				get(CBORObject.FromObject(GroupcommParameters.CLIENT_CRED_VERIFY));</span>
         	
         	// A client PoP evidence must be included
-<span class="nc bnc" id="L841" title="All 2 branches missed.">        	if (clientPopEvidence == null) {</span>
-<span class="nc" id="L842">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L843">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST, errorResponsePayload,</span>
+<span class="nc bnc" id="L847" title="All 2 branches missed.">        	if (clientPopEvidence == null) {</span>
+<span class="nc" id="L848">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L849">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST, errorResponsePayload,</span>
         						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L845">        		return;</span>
+<span class="nc" id="L851">        		return;</span>
         	}
 
         	// The client PoP evidence must be wrapped in a binary string
-<span class="nc bnc" id="L849" title="All 2 branches missed.">        	if (!clientPopEvidence.getType().equals(CBORType.ByteString)) {</span>
-<span class="nc" id="L850">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L851">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST, errorResponsePayload,</span>
+<span class="nc bnc" id="L855" title="All 2 branches missed.">        	if (!clientPopEvidence.getType().equals(CBORType.ByteString)) {</span>
+<span class="nc" id="L856">        		byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L857">				exchange.respond(CoAP.ResponseCode.BAD_REQUEST, errorResponsePayload,</span>
         						 Constants.APPLICATION_ACE_GROUPCOMM_CBOR);
-<span class="nc" id="L853">        		return;</span>
+<span class="nc" id="L859">        		return;</span>
             }
         	
-<span class="nc" id="L856">        	byte[] rawClientPopEvidence = clientPopEvidence.GetByteString();</span>
+<span class="nc" id="L862">        	byte[] rawClientPopEvidence = clientPopEvidence.GetByteString();</span>
     		
-<span class="nc" id="L858">        	PublicKey pubKey = null;</span>
+<span class="nc" id="L864">        	PublicKey pubKey = null;</span>
             try {
-<span class="nc" id="L860">				pubKey = publicKey.AsPublicKey();</span>
-<span class="nc" id="L861">			} catch (CoseException e) {</span>
-<span class="nc" id="L862">				System.out.println(e.getMessage());</span>
-<span class="nc" id="L863">				exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
+<span class="nc" id="L866">				pubKey = publicKey.AsPublicKey();</span>
+<span class="nc" id="L867">			} catch (CoseException e) {</span>
+<span class="nc" id="L868">				System.out.println(e.getMessage());</span>
+<span class="nc" id="L869">				exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
 								 &quot;Failed to use the Client's public key to verify the PoP evidence&quot;);
-<span class="nc" id="L865">        		return;</span>
-<span class="nc" id="L866">			}</span>
-<span class="nc bnc" id="L867" title="All 2 branches missed.">            if (pubKey == null) {</span>
-<span class="nc" id="L868">            	exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
+<span class="nc" id="L871">        		return;</span>
+<span class="nc" id="L872">			}</span>
+<span class="nc bnc" id="L873" title="All 2 branches missed.">            if (pubKey == null) {</span>
+<span class="nc" id="L874">            	exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
             					 &quot;Failed to use the Client's public key to verify the PoP evidence&quot;);
-<span class="nc" id="L870">        		return;</span>
+<span class="nc" id="L876">        		return;</span>
             }
 
-<span class="nc" id="L873">            int offset = 0;</span>
+<span class="nc" id="L879">            int offset = 0;</span>
             
-<span class="nc" id="L875">            byte[] serializedScopeCBOR = CBORObject.FromObject(scope).EncodeToBytes();</span>
-<span class="nc" id="L876">            byte[] serializedGMNonceCBOR = CBORObject.FromObject(rsnonce).EncodeToBytes();</span>
-<span class="nc" id="L877">            byte[] popInput = new byte [serializedScopeCBOR.length +</span>
+<span class="nc" id="L881">            byte[] serializedScopeCBOR = CBORObject.FromObject(scope).EncodeToBytes();</span>
+<span class="nc" id="L882">            byte[] serializedGMNonceCBOR = CBORObject.FromObject(rsnonce).EncodeToBytes();</span>
+<span class="nc" id="L883">            byte[] popInput = new byte [serializedScopeCBOR.length +</span>
                                         serializedGMNonceCBOR.length +
                                         serializedCNonceCBOR.length];
-<span class="nc" id="L880">            System.arraycopy(serializedScopeCBOR, 0, popInput, offset, serializedScopeCBOR.length);</span>
-<span class="nc" id="L881">            offset += serializedScopeCBOR.length;</span>
-<span class="nc" id="L882">            System.arraycopy(serializedGMNonceCBOR, 0, popInput, offset, serializedGMNonceCBOR.length);</span>
-<span class="nc" id="L883">            offset += serializedGMNonceCBOR.length;</span>
-<span class="nc" id="L884">            System.arraycopy(serializedCNonceCBOR, 0, popInput, offset, serializedCNonceCBOR.length);</span>
+<span class="nc" id="L886">            System.arraycopy(serializedScopeCBOR, 0, popInput, offset, serializedScopeCBOR.length);</span>
+<span class="nc" id="L887">            offset += serializedScopeCBOR.length;</span>
+<span class="nc" id="L888">            System.arraycopy(serializedGMNonceCBOR, 0, popInput, offset, serializedGMNonceCBOR.length);</span>
+<span class="nc" id="L889">            offset += serializedGMNonceCBOR.length;</span>
+<span class="nc" id="L890">            System.arraycopy(serializedCNonceCBOR, 0, popInput, offset, serializedCNonceCBOR.length);</span>
 
 
             // The group mode is used. The PoP evidence is a signature
-<span class="nc bnc" id="L888" title="All 2 branches missed.">            if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_PAIRWISE_MODE_ONLY) {</span>
+<span class="nc bnc" id="L894" title="All 2 branches missed.">            if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_PAIRWISE_MODE_ONLY) {</span>
                 
-<span class="nc bnc" id="L890" title="All 2 branches missed.">                if (publicKey.get(KeyKeys.KeyType).equals(org.eclipse.californium.cose.KeyKeys.KeyType_EC2))</span>
-<span class="nc" id="L891">                    signKeyCurve = publicKey.get(KeyKeys.EC2_Curve).AsInt32();</span>
-<span class="nc bnc" id="L892" title="All 2 branches missed.">                else if (publicKey.get(KeyKeys.KeyType).equals(org.eclipse.californium.cose.KeyKeys.KeyType_OKP))</span>
-<span class="nc" id="L893">                    signKeyCurve = publicKey.get(KeyKeys.OKP_Curve).AsInt32();</span>
+<span class="nc bnc" id="L896" title="All 2 branches missed.">                if (publicKey.get(KeyKeys.KeyType).equals(org.eclipse.californium.cose.KeyKeys.KeyType_EC2))</span>
+<span class="nc" id="L897">                    signKeyCurve = publicKey.get(KeyKeys.EC2_Curve).AsInt32();</span>
+<span class="nc bnc" id="L898" title="All 2 branches missed.">                else if (publicKey.get(KeyKeys.KeyType).equals(org.eclipse.californium.cose.KeyKeys.KeyType_OKP))</span>
+<span class="nc" id="L899">                    signKeyCurve = publicKey.get(KeyKeys.OKP_Curve).AsInt32();</span>
 
                 // This should never happen, due to the previous sanity checks
-<span class="nc bnc" id="L896" title="All 2 branches missed.">                if (signKeyCurve == 0) {</span>
-<span class="nc" id="L897">                    exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
+<span class="nc bnc" id="L902" title="All 2 branches missed.">                if (signKeyCurve == 0) {</span>
+<span class="nc" id="L903">                    exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
                     				 &quot;Error when setting up the signature verification&quot;);
-<span class="nc" id="L899">                    return;</span>
+<span class="nc" id="L905">                    return;</span>
                 }
 
                 // Invalid Client's PoP signature
-<span class="nc bnc" id="L903" title="All 2 branches missed.">                if (!Util.verifySignature(signKeyCurve, pubKey, popInput, rawClientPopEvidence)) {</span>
+<span class="nc bnc" id="L909" title="All 2 branches missed.">                if (!Util.verifySignature(signKeyCurve, pubKey, popInput, rawClientPopEvidence)) {</span>
                 	
-<span class="nc" id="L905">                	CBORObject aceGroupcommError = CBORObject.NewMap();</span>
-<span class="nc" id="L906">                	aceGroupcommError.Add(0, GroupcommErrors.INVALID_POP_EVIDENCE);</span>
-<span class="nc" id="L907">                	errorResponseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
-<span class="nc" id="L908">                	errorResponseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.INVALID_POP_EVIDENCE]);</span>
+<span class="nc" id="L911">                	CBORObject aceGroupcommError = CBORObject.NewMap();</span>
+<span class="nc" id="L912">                	aceGroupcommError.Add(0, GroupcommErrors.INVALID_POP_EVIDENCE);</span>
+<span class="nc" id="L913">                	errorResponseMap.Add(Constants.PROBLEM_DETAIL_ACE_GROUPCOMM_ERROR, aceGroupcommError);</span>
+<span class="nc" id="L914">                	errorResponseMap.Add(Constants.PROBLEM_DETAIL_KEY_TITLE, GroupcommErrors.DESCRIPTION[GroupcommErrors.INVALID_POP_EVIDENCE]);</span>
                 	
-<span class="nc" id="L910">                	byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
-<span class="nc" id="L911">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
+<span class="nc" id="L916">                	byte[] errorResponsePayload = errorResponseMap.EncodeToBytes();</span>
+<span class="nc" id="L917">					exchange.respond(CoAP.ResponseCode.BAD_REQUEST,</span>
                 					 errorResponsePayload,
                 					 Constants.APPLICATION_CONCISE_PROBLEM_DETAILS_CBOR);
                 	
-<span class="nc" id="L915">                    return;</span>
+<span class="nc" id="L921">                    return;</span>
                 }
             }
             // Only the pairwise mode is used. The PoP evidence is a MAC
@@ -920,131 +926,131 @@ public class GroupOSCOREGroupMembershipResource extends CoapResource {
                 // TODO
             }
     		        		
-<span class="nc bnc" id="L923" title="All 2 branches missed.">            if (!myGroup.storeAuthCred(senderId, clientCred)) {</span>
-<span class="nc" id="L924">    			myGroup.deallocateSenderId(senderId);</span>
-<span class="nc" id="L925">				exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
+<span class="nc bnc" id="L929" title="All 2 branches missed.">            if (!myGroup.storeAuthCred(senderId, clientCred)) {</span>
+<span class="nc" id="L930">    			myGroup.deallocateSenderId(senderId);</span>
+<span class="nc" id="L931">				exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
 								 &quot;Error when storing the authentication credential&quot;);
-<span class="nc" id="L927">        		return;</span>
+<span class="nc" id="L933">        		return;</span>
     			
     		}
     		
     	}
     	
-<span class="nc" id="L933">    	boolean rejoin = false;</span>
-<span class="nc bnc" id="L934" title="All 2 branches missed.">    	if (myGroup.isGroupMember(subject) == true) {</span>
+<span class="nc" id="L939">    	boolean rejoin = false;</span>
+<span class="nc bnc" id="L940" title="All 2 branches missed.">    	if (myGroup.isGroupMember(subject) == true) {</span>
     		// This node is re-joining the group without having left
     		
-<span class="nc" id="L937">    		rejoin = true;</span>
-<span class="nc" id="L938">        	String oldNodeName = myGroup.getGroupMemberName(subject);</span>
+<span class="nc" id="L943">    		rejoin = true;</span>
+<span class="nc" id="L944">        	String oldNodeName = myGroup.getGroupMemberName(subject);</span>
         	
-<span class="nc" id="L940">        	Resource staleResource = getChild(&quot;nodes&quot;).getChild(oldNodeName);</span>
-<span class="nc" id="L941">    		this.getChild(&quot;nodes&quot;).getChild(oldNodeName).delete(staleResource);</span>
+<span class="nc" id="L946">        	Resource staleResource = getChild(&quot;nodes&quot;).getChild(oldNodeName);</span>
+<span class="nc" id="L947">    		this.getChild(&quot;nodes&quot;).getChild(oldNodeName).delete(staleResource);</span>
     		
-<span class="nc" id="L943">    		myGroup.removeGroupMemberBySubject(subject);</span>
+<span class="nc" id="L949">    		myGroup.removeGroupMemberBySubject(subject);</span>
 
     	}
     	
-<span class="nc bnc" id="L947" title="All 2 branches missed.">    	if (!myGroup.addGroupMember(senderId, nodeName, roleSet, subject)) {</span>
+<span class="nc bnc" id="L953" title="All 2 branches missed.">    	if (!myGroup.addGroupMember(senderId, nodeName, roleSet, subject)) {</span>
     		// The joining node is not a monitor; its node name is its Sender ID encoded as a String
-<span class="nc bnc" id="L949" title="All 2 branches missed.">			if (senderId != null) {</span>
-<span class="nc" id="L950">				myGroup.deallocateSenderId(senderId);</span>
+<span class="nc bnc" id="L955" title="All 2 branches missed.">			if (senderId != null) {</span>
+<span class="nc" id="L956">				myGroup.deallocateSenderId(senderId);</span>
 				
 				// Add the old Sender ID to the set of stale Sender IDs for this version of the symmetric keying material
-<span class="nc" id="L953">	    		myGroup.addStaleSenderId(senderId);</span>
+<span class="nc" id="L959">	    		myGroup.addStaleSenderId(senderId);</span>
 			}
 			// The joining node is a monitor; it got a node name but not a Sender ID
 			else {
-<span class="nc" id="L957">				myGroup.deallocateNodeName(nodeName);</span>
+<span class="nc" id="L963">				myGroup.deallocateNodeName(nodeName);</span>
 			}
-<span class="nc" id="L959">			myGroup.deleteBirthGid(nodeName);</span>
-<span class="nc" id="L960">			exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
+<span class="nc" id="L965">			myGroup.deleteBirthGid(nodeName);</span>
+<span class="nc" id="L966">			exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
 							 &quot;Error when adding the new group member&quot;);
-<span class="nc" id="L962">    		return;</span>
+<span class="nc" id="L968">    		return;</span>
     	}
     	
     	// Create and add the sub-resource associated to the new group member
     	try {
-<span class="nc" id="L967">    		valid.setGroupMembershipResources(Collections.singleton(rootGroupMembershipResourcePath + &quot;/&quot; +</span>
+<span class="nc" id="L973">    		valid.setGroupMembershipResources(Collections.singleton(rootGroupMembershipResourcePath + &quot;/&quot; +</span>
     							   			  groupName + &quot;/nodes/&quot; + nodeName));
-<span class="nc" id="L969">    		valid.setGroupMembershipResources(Collections.singleton(rootGroupMembershipResourcePath + &quot;/&quot; +</span>
+<span class="nc" id="L975">    		valid.setGroupMembershipResources(Collections.singleton(rootGroupMembershipResourcePath + &quot;/&quot; +</span>
     							   			  groupName + &quot;/nodes/&quot; + nodeName + &quot;/cred&quot;));
 		}
-<span class="nc" id="L972">		catch(AceException e) {</span>
-<span class="nc" id="L973">			myGroup.removeGroupMemberBySubject(subject);</span>
+<span class="nc" id="L978">		catch(AceException e) {</span>
+<span class="nc" id="L979">			myGroup.removeGroupMemberBySubject(subject);</span>
 			
 			// The joining node is not a monitor
-<span class="nc bnc" id="L976" title="All 2 branches missed.">			if (senderId != null) {</span>
-<span class="nc" id="L977">    			myGroup.deallocateSenderId(senderId);</span>
-<span class="nc" id="L978">    			myGroup.deleteAuthCred(senderId);</span>
+<span class="nc bnc" id="L982" title="All 2 branches missed.">			if (senderId != null) {</span>
+<span class="nc" id="L983">    			myGroup.deallocateSenderId(senderId);</span>
+<span class="nc" id="L984">    			myGroup.deleteAuthCred(senderId);</span>
 			}
 			
-<span class="nc" id="L981">			exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
+<span class="nc" id="L987">			exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
 							 &quot;Error when creating the node sub-resource&quot;);
-<span class="nc" id="L983">    		return;</span>
-<span class="nc" id="L984">		}</span>
+<span class="nc" id="L989">    		return;</span>
+<span class="nc" id="L990">		}</span>
 
-<span class="nc" id="L986">    	Set&lt;Short&gt; actions = new HashSet&lt;&gt;();</span>
-<span class="nc" id="L987">    	actions.add(Constants.GET);</span>
-<span class="nc" id="L988">    	actions.add(Constants.POST);</span>
-<span class="nc" id="L989">    	actions.add(Constants.DELETE);</span>
-<span class="nc" id="L990">    	myScopes.get(rootGroupMembershipResourcePath + &quot;/&quot; + groupName)</span>
-<span class="nc" id="L991">    	        .put(rootGroupMembershipResourcePath + &quot;/&quot; + groupName + &quot;/nodes/&quot; + nodeName, actions);</span>
-<span class="nc" id="L992">    	Resource nodeCoAPResource = new GroupOSCORESubResourceNodename(nodeName, existingGroupInfo);</span>
-<span class="nc" id="L993">    	this.getChild(&quot;nodes&quot;).add(nodeCoAPResource);</span>
+<span class="nc" id="L992">    	Set&lt;Short&gt; actions = new HashSet&lt;&gt;();</span>
+<span class="nc" id="L993">    	actions.add(Constants.GET);</span>
+<span class="nc" id="L994">    	actions.add(Constants.POST);</span>
+<span class="nc" id="L995">    	actions.add(Constants.DELETE);</span>
+<span class="nc" id="L996">    	myScopes.get(rootGroupMembershipResourcePath + &quot;/&quot; + groupName)</span>
+<span class="nc" id="L997">    	        .put(rootGroupMembershipResourcePath + &quot;/&quot; + groupName + &quot;/nodes/&quot; + nodeName, actions);</span>
+<span class="nc" id="L998">    	Resource nodeCoAPResource = new GroupOSCORESubResourceNodename(nodeName, existingGroupInfo);</span>
+<span class="nc" id="L999">    	this.getChild(&quot;nodes&quot;).add(nodeCoAPResource);</span>
     	
-<span class="nc" id="L995">    	actions = new HashSet&lt;&gt;();</span>
-<span class="nc" id="L996">    	actions.add(Constants.POST);</span>
-<span class="nc" id="L997">    	myScopes.get(rootGroupMembershipResourcePath + &quot;/&quot; + groupName)</span>
-<span class="nc" id="L998">                .put(rootGroupMembershipResourcePath + &quot;/&quot; + groupName + &quot;/nodes/&quot; + nodeName + &quot;/cred&quot;, actions);</span>
-<span class="nc" id="L999">    	nodeCoAPResource = new GroupOSCORESubResourceNodenameCred(&quot;cred&quot;, existingGroupInfo);</span>
-<span class="nc" id="L1000">    	this.getChild(&quot;nodes&quot;).getChild(nodeName).add(nodeCoAPResource);</span>
+<span class="nc" id="L1001">    	actions = new HashSet&lt;&gt;();</span>
+<span class="nc" id="L1002">    	actions.add(Constants.POST);</span>
+<span class="nc" id="L1003">    	myScopes.get(rootGroupMembershipResourcePath + &quot;/&quot; + groupName)</span>
+<span class="nc" id="L1004">                .put(rootGroupMembershipResourcePath + &quot;/&quot; + groupName + &quot;/nodes/&quot; + nodeName + &quot;/cred&quot;, actions);</span>
+<span class="nc" id="L1005">    	nodeCoAPResource = new GroupOSCORESubResourceNodenameCred(&quot;cred&quot;, existingGroupInfo);</span>
+<span class="nc" id="L1006">    	this.getChild(&quot;nodes&quot;).getChild(nodeName).add(nodeCoAPResource);</span>
     	
     	
         // Respond to the Join Request
         
-<span class="nc" id="L1005">    	CBORObject joinResponse = CBORObject.NewMap();</span>
+<span class="nc" id="L1011">    	CBORObject joinResponse = CBORObject.NewMap();</span>
     	
     	// Key Type Value assigned to the Group_OSCORE_Input_Material object.
-<span class="nc" id="L1008">    	joinResponse.Add(GroupcommParameters.GKTY, CBORObject.FromObject(GroupcommParameters.GROUP_OSCORE_INPUT_MATERIAL_OBJECT));</span>
+<span class="nc" id="L1014">    	joinResponse.Add(GroupcommParameters.GKTY, CBORObject.FromObject(GroupcommParameters.GROUP_OSCORE_INPUT_MATERIAL_OBJECT));</span>
     	
     	// This map is filled as the Group_OSCORE_Input_Material object
-<span class="nc" id="L1011">    	CBORObject myMap = CBORObject.NewMap();</span>
+<span class="nc" id="L1017">    	CBORObject myMap = CBORObject.NewMap();</span>
     	
     	// Fill the 'key' parameter
-<span class="nc bnc" id="L1014" title="All 2 branches missed.">    	if (senderId != null) {</span>
+<span class="nc bnc" id="L1020" title="All 2 branches missed.">    	if (senderId != null) {</span>
 			// The joining node is not a monitor
-<span class="nc" id="L1016">    		myMap.Add(GroupOSCOREInputMaterialObjectParameters.group_SenderID, senderId);</span>
+<span class="nc" id="L1022">    		myMap.Add(GroupOSCOREInputMaterialObjectParameters.group_SenderID, senderId);</span>
     	}
-<span class="nc" id="L1018">    	myMap.Add(OSCOREInputMaterialObjectParameters.hkdf, targetedGroup.getHkdf().AsCBOR());</span>
-<span class="nc" id="L1019">    	myMap.Add(OSCOREInputMaterialObjectParameters.salt, targetedGroup.getMasterSalt());</span>
-<span class="nc" id="L1020">    	myMap.Add(OSCOREInputMaterialObjectParameters.ms, targetedGroup.getMasterSecret());</span>
-<span class="nc" id="L1021">    	myMap.Add(OSCOREInputMaterialObjectParameters.contextId, targetedGroup.getGroupId());</span>
-<span class="nc" id="L1022">    	myMap.Add(GroupOSCOREInputMaterialObjectParameters.cred_fmt, targetedGroup.getAuthCredFormat());</span>
-<span class="nc bnc" id="L1023" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_PAIRWISE_MODE_ONLY) {</span>
+<span class="nc" id="L1024">    	myMap.Add(OSCOREInputMaterialObjectParameters.hkdf, targetedGroup.getHkdf().AsCBOR());</span>
+<span class="nc" id="L1025">    	myMap.Add(OSCOREInputMaterialObjectParameters.salt, targetedGroup.getMasterSalt());</span>
+<span class="nc" id="L1026">    	myMap.Add(OSCOREInputMaterialObjectParameters.ms, targetedGroup.getMasterSecret());</span>
+<span class="nc" id="L1027">    	myMap.Add(OSCOREInputMaterialObjectParameters.contextId, targetedGroup.getGroupId());</span>
+<span class="nc" id="L1028">    	myMap.Add(GroupOSCOREInputMaterialObjectParameters.cred_fmt, targetedGroup.getAuthCredFormat());</span>
+<span class="nc bnc" id="L1029" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_PAIRWISE_MODE_ONLY) {</span>
     	    // The group mode is used
-<span class="nc" id="L1025">    	    myMap.Add(GroupOSCOREInputMaterialObjectParameters.gp_enc_alg, targetedGroup.getGpEncAlg().AsCBOR());</span>
-<span class="nc" id="L1026">    	    myMap.Add(GroupOSCOREInputMaterialObjectParameters.sign_alg, targetedGroup.getSignAlg().AsCBOR());</span>
-<span class="nc bnc" id="L1027" title="All 2 branches missed.">    	    if (targetedGroup.getSignParams().size() != 0)</span>
-<span class="nc" id="L1028">    	        myMap.Add(GroupOSCOREInputMaterialObjectParameters.sign_params, targetedGroup.getSignParams());</span>
+<span class="nc" id="L1031">    	    myMap.Add(GroupOSCOREInputMaterialObjectParameters.gp_enc_alg, targetedGroup.getGpEncAlg().AsCBOR());</span>
+<span class="nc" id="L1032">    	    myMap.Add(GroupOSCOREInputMaterialObjectParameters.sign_alg, targetedGroup.getSignAlg().AsCBOR());</span>
+<span class="nc bnc" id="L1033" title="All 2 branches missed.">    	    if (targetedGroup.getSignParams().size() != 0)</span>
+<span class="nc" id="L1034">    	        myMap.Add(GroupOSCOREInputMaterialObjectParameters.sign_params, targetedGroup.getSignParams());</span>
     	}
-<span class="nc bnc" id="L1030" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_GROUP_MODE_ONLY) {</span>
+<span class="nc bnc" id="L1036" title="All 2 branches missed.">    	if (targetedGroup.getMode() != GroupcommParameters.GROUP_OSCORE_GROUP_MODE_ONLY) {</span>
     	    // The pairwise mode is used
-<span class="nc" id="L1032">    	    myMap.Add(OSCOREInputMaterialObjectParameters.alg, targetedGroup.getAlg().AsCBOR());</span>
-<span class="nc" id="L1033">    	    myMap.Add(GroupOSCOREInputMaterialObjectParameters.ecdh_alg, targetedGroup.getEcdhAlg().AsCBOR());</span>
-<span class="nc bnc" id="L1034" title="All 2 branches missed.">    	    if (targetedGroup.getEcdhParams().size() != 0)</span>
-<span class="nc" id="L1035">    	        myMap.Add(GroupOSCOREInputMaterialObjectParameters.ecdh_params, targetedGroup.getEcdhParams());</span>
+<span class="nc" id="L1038">    	    myMap.Add(OSCOREInputMaterialObjectParameters.alg, targetedGroup.getAlg().AsCBOR());</span>
+<span class="nc" id="L1039">    	    myMap.Add(GroupOSCOREInputMaterialObjectParameters.ecdh_alg, targetedGroup.getEcdhAlg().AsCBOR());</span>
+<span class="nc bnc" id="L1040" title="All 2 branches missed.">    	    if (targetedGroup.getEcdhParams().size() != 0)</span>
+<span class="nc" id="L1041">    	        myMap.Add(GroupOSCOREInputMaterialObjectParameters.ecdh_params, targetedGroup.getEcdhParams());</span>
     	}
-<span class="nc" id="L1037">    	int detHashAlg = targetedGroup.getDetHashAlg();</span>
-<span class="nc bnc" id="L1038" title="All 2 branches missed.">    	if (detHashAlg != 0) {</span>
-<span class="nc" id="L1039">    		byte[] detClientSenderId = targetedGroup.getDetClientSenderId();</span>
-<span class="nc bnc" id="L1040" title="All 2 branches missed.">    		if (detClientSenderId != null) {</span>
+<span class="nc" id="L1043">    	int detHashAlg = targetedGroup.getDetHashAlg();</span>
+<span class="nc bnc" id="L1044" title="All 2 branches missed.">    	if (detHashAlg != 0) {</span>
+<span class="nc" id="L1045">    		byte[] detClientSenderId = targetedGroup.getDetClientSenderId();</span>
+<span class="nc bnc" id="L1046" title="All 2 branches missed.">    		if (detClientSenderId != null) {</span>
     			// At this point, there must really be a Sender ID allocated to the Deterministic Client
-<span class="nc" id="L1042">	    		myMap.Add(GroupOSCOREInputMaterialObjectParameters.det_senderId, detClientSenderId);</span>
-<span class="nc" id="L1043">	    		myMap.Add(GroupOSCOREInputMaterialObjectParameters.det_hash_alg, detHashAlg);</span>
+<span class="nc" id="L1048">	    		myMap.Add(GroupOSCOREInputMaterialObjectParameters.det_senderId, detClientSenderId);</span>
+<span class="nc" id="L1049">	    		myMap.Add(GroupOSCOREInputMaterialObjectParameters.det_hash_alg, detHashAlg);</span>
     		}
     	}
     	
-<span class="nc" id="L1047">    	joinResponse.Add(GroupcommParameters.KEY, myMap);</span>
+<span class="nc" id="L1053">    	joinResponse.Add(GroupcommParameters.KEY, myMap);</span>
     	
     	// If backward security has to be preserved:
     	//
@@ -1054,74 +1060,74 @@ public class GroupOSCOREGroupMembershipResource extends CoapResource {
     	// 2) The OSCORE group should be rekeyed
 
     	// The current version of the symmetric keying material
-<span class="nc" id="L1057">    	joinResponse.Add(GroupcommParameters.NUM, CBORObject.FromObject(myGroup.getVersion()));</span>
+<span class="nc" id="L1063">    	joinResponse.Add(GroupcommParameters.NUM, CBORObject.FromObject(myGroup.getVersion()));</span>
     	
     	// CBOR Value assigned to the coap_group_oscore profile.
-<span class="nc" id="L1060">    	joinResponse.Add(GroupcommParameters.ACE_GROUPCOMM_PROFILE, CBORObject.FromObject(GroupcommParameters.COAP_GROUP_OSCORE_APP));</span>
+<span class="nc" id="L1066">    	joinResponse.Add(GroupcommParameters.ACE_GROUPCOMM_PROFILE, CBORObject.FromObject(GroupcommParameters.COAP_GROUP_OSCORE_APP));</span>
     	
-<span class="nc" id="L1062">    	long expValue = targetedGroup.getExp();</span>
-<span class="nc" id="L1063">    	long exiValue = expValue - (System.currentTimeMillis() / 1000L);</span>
+<span class="nc" id="L1068">    	long expValue = targetedGroup.getExp();</span>
+<span class="nc" id="L1069">    	long exiValue = expValue - (System.currentTimeMillis() / 1000L);</span>
     	
     	// Expiration time in seconds, after which the OSCORE Security Context
     	// derived from the 'k' parameter is not valid anymore.
-<span class="nc" id="L1067">    	joinResponse.Add(GroupcommParameters.EXP, CBORObject.FromObject(expValue));</span>
+<span class="nc" id="L1073">    	joinResponse.Add(GroupcommParameters.EXP, CBORObject.FromObject(expValue));</span>
     	
     	// Number of seconds after which the OSCORE Security Context
     	// derived from the 'k' parameter is not valid anymore.
-<span class="nc" id="L1071">    	joinResponse.Add(GroupcommParameters.EXI, CBORObject.FromObject(exiValue));</span>
+<span class="nc" id="L1077">    	joinResponse.Add(GroupcommParameters.EXI, CBORObject.FromObject(exiValue));</span>
     	
-<span class="nc bnc" id="L1073" title="All 2 branches missed.">    	if (provideAuthCreds) {</span>
+<span class="nc bnc" id="L1079" title="All 2 branches missed.">    	if (provideAuthCreds) {</span>
 
-<span class="nc" id="L1075">    		CBORObject authCredsArray = CBORObject.NewArray();        		</span>
-<span class="nc" id="L1076">    		CBORObject peerRoles = CBORObject.NewArray();</span>
-<span class="nc" id="L1077">    		CBORObject peerIdentifiers = CBORObject.NewArray();</span>
+<span class="nc" id="L1081">    		CBORObject authCredsArray = CBORObject.NewArray();        		</span>
+<span class="nc" id="L1082">    		CBORObject peerRoles = CBORObject.NewArray();</span>
+<span class="nc" id="L1083">    		CBORObject peerIdentifiers = CBORObject.NewArray();</span>
     		
-<span class="nc" id="L1079">    		Map&lt;CBORObject, CBORObject&gt; authCreds = myGroup.getAuthCreds();</span>
+<span class="nc" id="L1085">    		Map&lt;CBORObject, CBORObject&gt; authCreds = myGroup.getAuthCreds();</span>
         	
-<span class="nc bnc" id="L1081" title="All 2 branches missed.">    		for (CBORObject sid : authCreds.keySet()) {</span>
+<span class="nc bnc" id="L1087" title="All 2 branches missed.">    		for (CBORObject sid : authCreds.keySet()) {</span>
     			// This should never happen; silently ignore
-<span class="nc bnc" id="L1083" title="All 2 branches missed.">    			if (authCreds.get(sid) == null)</span>
-<span class="nc" id="L1084">    				continue;</span>
+<span class="nc bnc" id="L1089" title="All 2 branches missed.">    			if (authCreds.get(sid) == null)</span>
+<span class="nc" id="L1090">    				continue;</span>
 
-<span class="nc" id="L1086">    			byte[] peerSenderId = sid.GetByteString();</span>
+<span class="nc" id="L1092">    			byte[] peerSenderId = sid.GetByteString();</span>
     			// Skip the authentication credential of the just-added joining node
-<span class="nc bnc" id="L1088" title="All 4 branches missed.">    			if ((senderId != null) &amp;&amp; Arrays.equals(senderId, peerSenderId))</span>
-<span class="nc" id="L1089">    				continue;</span>
+<span class="nc bnc" id="L1094" title="All 4 branches missed.">    			if ((senderId != null) &amp;&amp; Arrays.equals(senderId, peerSenderId))</span>
+<span class="nc" id="L1095">    				continue;</span>
     			
-<span class="nc" id="L1091">    			boolean includeAuthCred = false;</span>
+<span class="nc" id="L1097">    			boolean includeAuthCred = false;</span>
             	
     			// Authentication credentials of all group members are requested
-<span class="nc bnc" id="L1094" title="All 2 branches missed.">    			if (getCreds.equals(CBORObject.Null)) {</span>
-<span class="nc" id="L1095">    				includeAuthCred = true;</span>
+<span class="nc bnc" id="L1100" title="All 2 branches missed.">    			if (getCreds.equals(CBORObject.Null)) {</span>
+<span class="nc" id="L1101">    				includeAuthCred = true;</span>
     			}
     			// Only authentication credentials of group members with certain roles are requested
     			else {
-<span class="nc bnc" id="L1099" title="All 2 branches missed.">    				for (int i = 0; i &lt; getCreds.get(1).size(); i++) {</span>
-<span class="nc" id="L1100">    					int filterRoles = getCreds.get(1).get(i).AsInt32();</span>
-<span class="nc" id="L1101">    					int memberRoles = myGroup.getGroupMemberRoles(peerSenderId);</span>
+<span class="nc bnc" id="L1105" title="All 2 branches missed.">    				for (int i = 0; i &lt; getCreds.get(1).size(); i++) {</span>
+<span class="nc" id="L1106">    					int filterRoles = getCreds.get(1).get(i).AsInt32();</span>
+<span class="nc" id="L1107">    					int memberRoles = myGroup.getGroupMemberRoles(peerSenderId);</span>
     					// The owner of this authentication credential does not have all its roles
     					// indicated in this AIF integer filter
-<span class="nc bnc" id="L1104" title="All 2 branches missed.">    					if (filterRoles != (filterRoles &amp; memberRoles)) {</span>
-<span class="nc" id="L1105">    						continue;</span>
+<span class="nc bnc" id="L1110" title="All 2 branches missed.">    					if (filterRoles != (filterRoles &amp; memberRoles)) {</span>
+<span class="nc" id="L1111">    						continue;</span>
     					}
     					else {
-<span class="nc" id="L1108">    						includeAuthCred = true;</span>
-<span class="nc" id="L1109">    						break;</span>
+<span class="nc" id="L1114">    						includeAuthCred = true;</span>
+<span class="nc" id="L1115">    						break;</span>
     					}
     				}
     			}
     			
-<span class="nc bnc" id="L1114" title="All 2 branches missed.">    			if (includeAuthCred) {</span>
-<span class="nc" id="L1115">    				authCredsArray.Add(authCreds.get(sid));</span>
-<span class="nc" id="L1116">        			peerRoles.Add(myGroup.getGroupMemberRoles(peerSenderId));</span>
-<span class="nc" id="L1117">        			peerIdentifiers.Add(peerSenderId);</span>
+<span class="nc bnc" id="L1120" title="All 2 branches missed.">    			if (includeAuthCred) {</span>
+<span class="nc" id="L1121">    				authCredsArray.Add(authCreds.get(sid));</span>
+<span class="nc" id="L1122">        			peerRoles.Add(myGroup.getGroupMemberRoles(peerSenderId));</span>
+<span class="nc" id="L1123">        			peerIdentifiers.Add(peerSenderId);</span>
     			}
 
-<span class="nc" id="L1120">    		}</span>
+<span class="nc" id="L1126">    		}</span>
     		    			
-<span class="nc" id="L1122">    		joinResponse.Add(GroupcommParameters.CREDS, authCredsArray);</span>
-<span class="nc" id="L1123">			joinResponse.Add(GroupcommParameters.PEER_ROLES, peerRoles);</span>
-<span class="nc" id="L1124">			joinResponse.Add(GroupcommParameters.PEER_IDENTIFIERS, peerIdentifiers);</span>
+<span class="nc" id="L1128">    		joinResponse.Add(GroupcommParameters.CREDS, authCredsArray);</span>
+<span class="nc" id="L1129">			joinResponse.Add(GroupcommParameters.PEER_ROLES, peerRoles);</span>
+<span class="nc" id="L1130">			joinResponse.Add(GroupcommParameters.PEER_IDENTIFIERS, peerIdentifiers);</span>
     			
     		
     		// Debug:
@@ -1139,61 +1145,61 @@ public class GroupOSCOREGroupMembershipResource extends CoapResource {
     	}
     	
     	// Group Policies
-<span class="nc" id="L1142">    	joinResponse.Add(GroupcommParameters.GROUP_POLICIES, myGroup.getGroupPolicies());</span>
+<span class="nc" id="L1148">    	joinResponse.Add(GroupcommParameters.GROUP_POLICIES, myGroup.getGroupPolicies());</span>
     	
     	
     	// Authentication Credential of the Group Manager together with proof-of-possession evidence
-<span class="nc" id="L1146">    	byte[] kdcNonce = new byte[8];</span>
-<span class="nc" id="L1147">    	new SecureRandom().nextBytes(kdcNonce);</span>
-<span class="nc" id="L1148">    	joinResponse.Add(GroupcommParameters.KDC_NONCE, kdcNonce);</span>
+<span class="nc" id="L1152">    	byte[] kdcNonce = new byte[8];</span>
+<span class="nc" id="L1153">    	new SecureRandom().nextBytes(kdcNonce);</span>
+<span class="nc" id="L1154">    	joinResponse.Add(GroupcommParameters.KDC_NONCE, kdcNonce);</span>
     	
-<span class="nc" id="L1150">    	CBORObject authCred = CBORObject.FromObject(targetedGroup.getGmAuthCred());</span>
+<span class="nc" id="L1156">    	CBORObject authCred = CBORObject.FromObject(targetedGroup.getGmAuthCred());</span>
     	
-<span class="nc" id="L1152">    	joinResponse.Add(GroupcommParameters.KDC_CRED, authCred);</span>
+<span class="nc" id="L1158">    	joinResponse.Add(GroupcommParameters.KDC_CRED, authCred);</span>
     	
     	PrivateKey gmPrivKey;
 		try {
-<span class="nc" id="L1156">			gmPrivKey = targetedGroup.getGmKeyPair().AsPrivateKey();</span>
-<span class="nc" id="L1157">		} catch (CoseException e) {</span>
-<span class="nc" id="L1158">			System.err.println(&quot;Error when computing the GM PoP evidence &quot; + e.getMessage());</span>
-<span class="nc" id="L1159">			exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
+<span class="nc" id="L1162">			gmPrivKey = targetedGroup.getGmKeyPair().AsPrivateKey();</span>
+<span class="nc" id="L1163">		} catch (CoseException e) {</span>
+<span class="nc" id="L1164">			System.err.println(&quot;Error when computing the GM PoP evidence &quot; + e.getMessage());</span>
+<span class="nc" id="L1165">			exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
 							 &quot;Error when computing the GM PoP evidence&quot;);
-<span class="nc" id="L1161">    		return;</span>
-<span class="nc" id="L1162">		}</span>
+<span class="nc" id="L1167">    		return;</span>
+<span class="nc" id="L1168">		}</span>
 
-<span class="nc" id="L1164">		int offset =  0;</span>
-<span class="nc" id="L1165">		byte[] serializedGMNonceCBOR = CBORObject.FromObject(kdcNonce).EncodeToBytes();</span>
-<span class="nc" id="L1166">    	byte[] popInput = new byte[serializedCNonceCBOR.length + serializedGMNonceCBOR.length];</span>
-<span class="nc" id="L1167">    	System.arraycopy(serializedCNonceCBOR, 0, popInput, offset, serializedCNonceCBOR.length);</span>
-<span class="nc" id="L1168">    	offset += serializedCNonceCBOR.length;</span>
-<span class="nc" id="L1169">    	System.arraycopy(serializedGMNonceCBOR, 0, popInput, offset, serializedGMNonceCBOR.length);</span>
+<span class="nc" id="L1170">		int offset =  0;</span>
+<span class="nc" id="L1171">		byte[] serializedGMNonceCBOR = CBORObject.FromObject(kdcNonce).EncodeToBytes();</span>
+<span class="nc" id="L1172">    	byte[] popInput = new byte[serializedCNonceCBOR.length + serializedGMNonceCBOR.length];</span>
+<span class="nc" id="L1173">    	System.arraycopy(serializedCNonceCBOR, 0, popInput, offset, serializedCNonceCBOR.length);</span>
+<span class="nc" id="L1174">    	offset += serializedCNonceCBOR.length;</span>
+<span class="nc" id="L1175">    	System.arraycopy(serializedGMNonceCBOR, 0, popInput, offset, serializedGMNonceCBOR.length);</span>
     	
-<span class="nc" id="L1171">		byte[] gmSignature = Util.computeSignature(signKeyCurve, gmPrivKey, popInput);</span>
-<span class="nc bnc" id="L1172" title="All 2 branches missed.">    	if (gmSignature != null) {</span>
-<span class="nc" id="L1173">    	    joinResponse.Add(GroupcommParameters.KDC_CRED_VERIFY, gmSignature);</span>
+<span class="nc" id="L1177">		byte[] gmSignature = Util.computeSignature(signKeyCurve, gmPrivKey, popInput);</span>
+<span class="nc bnc" id="L1178" title="All 2 branches missed.">    	if (gmSignature != null) {</span>
+<span class="nc" id="L1179">    	    joinResponse.Add(GroupcommParameters.KDC_CRED_VERIFY, gmSignature);</span>
     	}
     	else {
-<span class="nc" id="L1176">			exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
+<span class="nc" id="L1182">			exchange.respond(CoAP.ResponseCode.INTERNAL_SERVER_ERROR,</span>
 							 &quot;Error when computing the GM PoP evidence&quot;);
-<span class="nc" id="L1178">    		return;</span>
+<span class="nc" id="L1184">    		return;</span>
     	}
     	
-<span class="nc" id="L1181">    	byte[] responsePayload = joinResponse.EncodeToBytes();</span>
-<span class="nc" id="L1182">    	String uriNodeResource = new String(rootGroupMembershipResourcePath + &quot;/&quot; +</span>
+<span class="nc" id="L1187">    	byte[] responsePayload = joinResponse.EncodeToBytes();</span>
+<span class="nc" id="L1188">    	String uriNodeResource = new String(rootGroupMembershipResourcePath + &quot;/&quot; +</span>
     										groupName + &quot;/nodes/&quot; + nodeName);
     	
-<span class="nc bnc" id="L1185" title="All 2 branches missed.">    	CoAP.ResponseCode responseCode = rejoin ? CoAP.ResponseCode.CHANGED : CoAP.ResponseCode.CREATED;</span>
+<span class="nc bnc" id="L1191" title="All 2 branches missed.">    	CoAP.ResponseCode responseCode = rejoin ? CoAP.ResponseCode.CHANGED : CoAP.ResponseCode.CREATED;</span>
     	
-<span class="nc" id="L1187">    	Response coapJoinResponse = new Response(responseCode);</span>
-<span class="nc" id="L1188">    	coapJoinResponse.setPayload(responsePayload);</span>
-<span class="nc" id="L1189">    	coapJoinResponse.getOptions().setContentFormat(Constants.APPLICATION_ACE_GROUPCOMM_CBOR);</span>
-<span class="nc" id="L1190">    	coapJoinResponse.getOptions().setLocationPath(uriNodeResource);</span>
+<span class="nc" id="L1193">    	Response coapJoinResponse = new Response(responseCode);</span>
+<span class="nc" id="L1194">    	coapJoinResponse.setPayload(responsePayload);</span>
+<span class="nc" id="L1195">    	coapJoinResponse.getOptions().setContentFormat(Constants.APPLICATION_ACE_GROUPCOMM_CBOR);</span>
+<span class="nc" id="L1196">    	coapJoinResponse.getOptions().setLocationPath(uriNodeResource);</span>
 
     	// Store cnonce for this joining node
-<span class="nc" id="L1193">    	TokenRepository.getInstance().setCnonce(subject, Base64.getEncoder().encodeToString(cnonce.GetByteString()));</span>
+<span class="nc" id="L1199">    	TokenRepository.getInstance().setCnonce(subject, Base64.getEncoder().encodeToString(cnonce.GetByteString()));</span>
     	
-<span class="nc" id="L1195">    	exchange.respond(coapJoinResponse);</span>
+<span class="nc" id="L1201">    	exchange.respond(coapJoinResponse);</span>
     	
-<span class="nc" id="L1197">    }</span>
+<span class="nc" id="L1203">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.6.202009150832</span></div></body></html>
