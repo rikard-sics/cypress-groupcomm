@@ -106,6 +106,10 @@ public class OscoreAdminClient {
 	// byte.
 	private static List<Set<Integer>> usedRecipientIds = new ArrayList<Set<Integer>>();
 
+	// CoAP clients created during the group configuration, to be released
+	// when it is done
+	private static List<CoapClient> configClients = new ArrayList<CoapClient>();
+
 	static {
 		CoapConfig.register();
 	}
@@ -274,6 +278,8 @@ public class OscoreAdminClient {
 		} catch (Exception | AssertionError e1) {
 			System.err.println("Failed Token post and group creation");
 			e1.printStackTrace();
+		} finally {
+			releaseClients();
 		}
 
 		System.out.println("Admin config successful: " + adminSuccess);
@@ -426,7 +432,7 @@ public class OscoreAdminClient {
 		System.out.println();
 		printPause(memberName, "Will now request the list of current groups (expected to be empty)");
 
-		CoapClient c = OSCOREProfileRequests.getClient(new InetSocketAddress(
+		CoapClient c = getClient(new InetSocketAddress(
 				"coap://" + rsAddr + ":" + portNumberRSnosec + "/" + groupCollectionResourcePath, GM_PORT), ctxDB);
 
 		Request adminReq = new Request(CoAP.Code.GET);
@@ -447,7 +453,7 @@ public class OscoreAdminClient {
 		} else {
 			printPause(memberName, "Send a POST request to /manage to create the first group (g1)");
 
-			c = OSCOREProfileRequests.getClient(new InetSocketAddress(
+			c = getClient(new InetSocketAddress(
 					"coap://" + rsAddr + ":" + portNumberRSnosec + "/" + groupCollectionResourcePath, GM_PORT), ctxDB);
 
 			adminReq = new Request(CoAP.Code.POST);
@@ -514,7 +520,7 @@ public class OscoreAdminClient {
 		} else {
 			printPause(memberName, "Send a POST request to /manage to create the second group (g2)");
 
-			c = OSCOREProfileRequests.getClient(new InetSocketAddress(
+			c = getClient(new InetSocketAddress(
 					"coap://" + rsAddr + ":" + portNumberRSnosec + "/" + groupCollectionResourcePath, GM_PORT), ctxDB);
 
 			adminReq = new Request(CoAP.Code.POST);
@@ -574,7 +580,7 @@ public class OscoreAdminClient {
 		System.out.println();
 		printPause(memberName, "Will now request the list of current groups (expected to contain g1 and g2)");
 
-		c = OSCOREProfileRequests.getClient(new InetSocketAddress(
+		c = getClient(new InetSocketAddress(
 				"coap://" + rsAddr + ":" + portNumberRSnosec + "/" + groupCollectionResourcePath, GM_PORT), ctxDB);
 
 		adminReq = new Request(CoAP.Code.GET);
@@ -590,7 +596,7 @@ public class OscoreAdminClient {
 		System.out.println();
 		printPause(memberName, "Will now request the group configuration of group g1");
 
-		c = OSCOREProfileRequests.getClient(new InetSocketAddress("coap://" + rsAddr + ":" + portNumberRSnosec + "/"
+		c = getClient(new InetSocketAddress("coap://" + rsAddr + ":" + portNumberRSnosec + "/"
 				+ groupCollectionResourcePath + "/" + KeyStorage.newGroupName1, GM_PORT), ctxDB);
 
 		adminReq = new Request(CoAP.Code.GET);
@@ -618,7 +624,7 @@ public class OscoreAdminClient {
 		System.out.println();
 		printPause(memberName, "Will now request the group configuration of group g2");
 
-		c = OSCOREProfileRequests.getClient(new InetSocketAddress("coap://" + rsAddr + ":" + portNumberRSnosec + "/"
+		c = getClient(new InetSocketAddress("coap://" + rsAddr + ":" + portNumberRSnosec + "/"
 				+ groupCollectionResourcePath + "/" + KeyStorage.newGroupName2, GM_PORT), ctxDB);
 
 		adminReq = new Request(CoAP.Code.GET);
@@ -642,6 +648,33 @@ public class OscoreAdminClient {
 		Util.prettyPrintCborMap(responsePayloadCbor);
 
 		return true;
+	}
+
+	/**
+	 * Get a CoAP client for requests to the GM during the group configuration.
+	 * The client is remembered, so that it can be released afterwards.
+	 * 
+	 * @param serverAddress the address of the GM
+	 * @param ctxDB the OSCORE context database
+	 * @return the CoAP client
+	 * @throws Exception on failure
+	 */
+	private static CoapClient getClient(InetSocketAddress serverAddress, OSCoreCtxDB ctxDB) throws Exception {
+		CoapClient client = OSCOREProfileRequests.getClient(serverAddress, ctxDB);
+		configClients.add(client);
+		return client;
+	}
+
+	/**
+	 * Release the CoAP clients that were created during the group
+	 * configuration, together with their endpoints.
+	 */
+	private static void releaseClients() {
+		for (CoapClient client : configClients) {
+			client.getEndpoint().destroy();
+			client.shutdown();
+		}
+		configClients.clear();
 	}
 
 	/**

@@ -120,6 +120,10 @@ public class OSCOREProfileRequestsGroupOSCORE {
         } catch (ConnectorException | IOException e) {
             LOGGER.severe("Connector error: " + e.getMessage());
             throw new AceException(e.getMessage());
+        } finally {
+            // Release the endpoint that was created for this request
+            clientEndpoint.destroy();
+            client.shutdown();
         }
     }
     
