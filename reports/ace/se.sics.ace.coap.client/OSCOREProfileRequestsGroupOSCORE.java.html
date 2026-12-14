@@ -120,6 +120,10 @@ import se.sics.ace.coap.rs.oscoreProfile.OscoreSecurityContext;
 <span class="nc" id="L120">        } catch (ConnectorException | IOException e) {</span>
 <span class="nc" id="L121">            LOGGER.severe(&quot;Connector error: &quot; + e.getMessage());</span>
 <span class="nc" id="L122">            throw new AceException(e.getMessage());</span>
+        } finally {
+            // Release the endpoint that was created for this request
+<span class="nc" id="L125">            clientEndpoint.destroy();</span>
+<span class="nc" id="L126">            client.shutdown();</span>
         }
     }
     
@@ -143,237 +147,237 @@ import se.sics.ace.coap.rs.oscoreProfile.OscoreSecurityContext;
     public static Response postToken(String rsAddr, Response asResp, boolean askForSignInfo, boolean askForEcdhInfo,
     		                         OSCoreCtxDB db, List&lt;Set&lt;Integer&gt;&gt; usedRecipientIds) 
             throws AceException, OSException {
-<span class="nc bnc" id="L146" title="All 2 branches missed.">        if (asResp == null) {</span>
-<span class="nc" id="L147">            throw new AceException(&quot;asResp cannot be null when POSTing to authz-info&quot;);</span>
+<span class="nc bnc" id="L150" title="All 2 branches missed.">        if (asResp == null) {</span>
+<span class="nc" id="L151">            throw new AceException(&quot;asResp cannot be null when POSTing to authz-info&quot;);</span>
         }
         
         CBORObject asPayload;
         
         try {
-<span class="nc" id="L153">            asPayload = CBORObject.DecodeFromBytes(asResp.getPayload());</span>
-<span class="nc" id="L154">        } catch (CBORException e) {</span>
-<span class="nc" id="L155">            throw new AceException(&quot;Error parsing CBOR payload: &quot;+ e.getMessage());</span>
-<span class="nc" id="L156">        }</span>
+<span class="nc" id="L157">            asPayload = CBORObject.DecodeFromBytes(asResp.getPayload());</span>
+<span class="nc" id="L158">        } catch (CBORException e) {</span>
+<span class="nc" id="L159">            throw new AceException(&quot;Error parsing CBOR payload: &quot;+ e.getMessage());</span>
+<span class="nc" id="L160">        }</span>
                
-<span class="nc bnc" id="L158" title="All 2 branches missed.">        if (!asPayload.getType().equals(CBORType.Map)) {</span>
-<span class="nc" id="L159">            throw new AceException(&quot;AS response was not a CBOR map&quot;);</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        if (!asPayload.getType().equals(CBORType.Map)) {</span>
+<span class="nc" id="L163">            throw new AceException(&quot;AS response was not a CBOR map&quot;);</span>
         }
         
-<span class="nc" id="L162">        CBORObject token = asPayload.get(</span>
-<span class="nc" id="L163">                CBORObject.FromObject(Constants.ACCESS_TOKEN));</span>
-<span class="nc bnc" id="L164" title="All 2 branches missed.">        if (token == null) {</span>
-<span class="nc" id="L165">            throw new AceException(&quot;AS response did not contain a token&quot;);</span>
+<span class="nc" id="L166">        CBORObject token = asPayload.get(</span>
+<span class="nc" id="L167">                CBORObject.FromObject(Constants.ACCESS_TOKEN));</span>
+<span class="nc bnc" id="L168" title="All 2 branches missed.">        if (token == null) {</span>
+<span class="nc" id="L169">            throw new AceException(&quot;AS response did not contain a token&quot;);</span>
         }
-<span class="nc bnc" id="L167" title="All 2 branches missed.">        if (token.getType() != CBORType.ByteString) {</span>
-<span class="nc" id="L168">            throw new AceException(&quot;The token must be a CBOR byte string&quot;);</span>
+<span class="nc bnc" id="L171" title="All 2 branches missed.">        if (token.getType() != CBORType.ByteString) {</span>
+<span class="nc" id="L172">            throw new AceException(&quot;The token must be a CBOR byte string&quot;);</span>
         }
         
-<span class="nc" id="L171">        CBORObject cnf = asPayload.get(</span>
-<span class="nc" id="L172">                CBORObject.FromObject(Constants.CNF));</span>
-<span class="nc bnc" id="L173" title="All 2 branches missed.">        if (cnf == null) {</span>
-<span class="nc" id="L174">            throw new AceException(&quot;AS response did not contain a cnf&quot;);</span>
+<span class="nc" id="L175">        CBORObject cnf = asPayload.get(</span>
+<span class="nc" id="L176">                CBORObject.FromObject(Constants.CNF));</span>
+<span class="nc bnc" id="L177" title="All 2 branches missed.">        if (cnf == null) {</span>
+<span class="nc" id="L178">            throw new AceException(&quot;AS response did not contain a cnf&quot;);</span>
         }
       
-<span class="nc bnc" id="L177" title="All 4 branches missed.">        if (!cnf.ContainsKey(Constants.OSCORE_Input_Material) || cnf.ContainsKey(Constants.COSE_KID_CBOR)) {</span>
-<span class="nc" id="L178">        	throw new AceException(&quot;Invalid format of cnf&quot;);</span>
+<span class="nc bnc" id="L181" title="All 4 branches missed.">        if (!cnf.ContainsKey(Constants.OSCORE_Input_Material) || cnf.ContainsKey(Constants.COSE_KID_CBOR)) {</span>
+<span class="nc" id="L182">        	throw new AceException(&quot;Invalid format of cnf&quot;);</span>
         }
         
-<span class="nc" id="L181">        CBORObject payload = CBORObject.NewMap();</span>
-<span class="nc" id="L182">        payload.Add(Constants.ACCESS_TOKEN, token);</span>
+<span class="nc" id="L185">        CBORObject payload = CBORObject.NewMap();</span>
+<span class="nc" id="L186">        payload.Add(Constants.ACCESS_TOKEN, token);</span>
         
-<span class="nc bnc" id="L184" title="All 2 branches missed.">        if (askForSignInfo)</span>
-<span class="nc" id="L185">        	payload.Add(Constants.SIGN_INFO, CBORObject.Null);</span>
+<span class="nc bnc" id="L188" title="All 2 branches missed.">        if (askForSignInfo)</span>
+<span class="nc" id="L189">        	payload.Add(Constants.SIGN_INFO, CBORObject.Null);</span>
         
-<span class="nc bnc" id="L187" title="All 2 branches missed.">        if (askForEcdhInfo)</span>
-<span class="nc" id="L188">        	payload.Add(Constants.ECDH_INFO, CBORObject.Null);</span>
+<span class="nc bnc" id="L191" title="All 2 branches missed.">        if (askForEcdhInfo)</span>
+<span class="nc" id="L192">        	payload.Add(Constants.ECDH_INFO, CBORObject.Null);</span>
         
-<span class="nc" id="L190">        byte[] n1 = new byte[8];</span>
-<span class="nc" id="L191">        new SecureRandom().nextBytes(n1);</span>
-<span class="nc" id="L192">        payload.Add(Constants.NONCE1, n1);</span>
+<span class="nc" id="L194">        byte[] n1 = new byte[8];</span>
+<span class="nc" id="L195">        new SecureRandom().nextBytes(n1);</span>
+<span class="nc" id="L196">        payload.Add(Constants.NONCE1, n1);</span>
         
-<span class="nc" id="L194">        byte[] recipientId = null;</span>
-<span class="nc" id="L195">		byte[] contextId = new byte[0];</span>
-<span class="nc" id="L196">        int recipientIdAsInt = -1;        </span>
-<span class="nc" id="L197">        boolean found = false;</span>
+<span class="nc" id="L198">        byte[] recipientId = null;</span>
+<span class="nc" id="L199">		byte[] contextId = new byte[0];</span>
+<span class="nc" id="L200">        int recipientIdAsInt = -1;        </span>
+<span class="nc" id="L201">        boolean found = false;</span>
         
         // Determine an available Recipient ID to offer to the Resource Server as ID1
-<span class="nc" id="L200">        synchronized(usedRecipientIds) {</span>
-<span class="nc" id="L201">        	synchronized(db) {</span>
+<span class="nc" id="L204">        synchronized(usedRecipientIds) {</span>
+<span class="nc" id="L205">        	synchronized(db) {</span>
         	
 	        	int maxIdValue;
 
-<span class="nc bnc" id="L205" title="All 2 branches missed.">    			if (cnf.get(Constants.OSCORE_Input_Material).ContainsKey(Constants.OS_CONTEXTID)) {</span>
-<span class="nc" id="L206">    				contextId = cnf.get(Constants.OSCORE_Input_Material).get(Constants.OS_CONTEXTID).GetByteString();</span>
+<span class="nc bnc" id="L209" title="All 2 branches missed.">    			if (cnf.get(Constants.OSCORE_Input_Material).ContainsKey(Constants.OS_CONTEXTID)) {</span>
+<span class="nc" id="L210">    				contextId = cnf.get(Constants.OSCORE_Input_Material).get(Constants.OS_CONTEXTID).GetByteString();</span>
     			}
 	        	
 		        // Start with 1 byte as size of Recipient ID; try with up to 4 bytes in size        
-<span class="nc bnc" id="L210" title="All 2 branches missed.">		        for (int idSize = 1; idSize &lt;= 4; idSize++) {</span>
+<span class="nc bnc" id="L214" title="All 2 branches missed.">		        for (int idSize = 1; idSize &lt;= 4; idSize++) {</span>
 		        	
-<span class="nc bnc" id="L212" title="All 2 branches missed.">		        	if (idSize == 4)</span>
-<span class="nc" id="L213">		        		maxIdValue = (1 &lt;&lt; 31) - 1;</span>
+<span class="nc bnc" id="L216" title="All 2 branches missed.">		        	if (idSize == 4)</span>
+<span class="nc" id="L217">		        		maxIdValue = (1 &lt;&lt; 31) - 1;</span>
 		        	else
-<span class="nc" id="L215">		        		maxIdValue = (1 &lt;&lt; (idSize * 8)) - 1;</span>
+<span class="nc" id="L219">		        		maxIdValue = (1 &lt;&lt; (idSize * 8)) - 1;</span>
 		        	
-<span class="nc bnc" id="L217" title="All 2 branches missed.">			        for (int j = 0; j &lt;= maxIdValue; j++) {</span>
+<span class="nc bnc" id="L221" title="All 2 branches missed.">			        for (int j = 0; j &lt;= maxIdValue; j++) {</span>
 			        	
-<span class="nc" id="L219">	        			recipientId = Util.intToBytes(j, idSize);</span>
+<span class="nc" id="L223">	        			recipientId = Util.intToBytes(j, idSize);</span>
 	        			
 	        			// This Recipient ID is marked as not available to use
-<span class="nc bnc" id="L222" title="All 2 branches missed.">	        			if (usedRecipientIds.get(idSize - 1).contains(j))</span>
-<span class="nc" id="L223">	        				continue;</span>
+<span class="nc bnc" id="L226" title="All 2 branches missed.">	        			if (usedRecipientIds.get(idSize - 1).contains(j))</span>
+<span class="nc" id="L227">	        				continue;</span>
 	        			
 	        			try {
 				        	// This Recipient ID seems to be available to use 
-<span class="nc bnc" id="L227" title="All 2 branches missed.">			        		if (!usedRecipientIds.get(idSize - 1).contains(j)) {</span>
+<span class="nc bnc" id="L231" title="All 2 branches missed.">			        		if (!usedRecipientIds.get(idSize - 1).contains(j)) {</span>
 			        			
 			        			// Double check in the database of OSCORE Security Contexts
-<span class="nc bnc" id="L230" title="All 2 branches missed.">			        			if (db.getContext(recipientId, contextId) != null) {</span>
+<span class="nc bnc" id="L234" title="All 2 branches missed.">			        			if (db.getContext(recipientId, contextId) != null) {</span>
 			        				
 			        				// A Security Context with this Recipient ID exists and was not tracked!
 			        				// Update the local list of used Recipient IDs, then move on to the next candidate
-<span class="nc" id="L234">			        				usedRecipientIds.get(idSize - 1).add(j);</span>
-<span class="nc" id="L235">			        				continue;</span>
+<span class="nc" id="L238">			        				usedRecipientIds.get(idSize - 1).add(j);</span>
+<span class="nc" id="L239">			        				continue;</span>
 			        				
 			        			}
 			        			else {
 			        				
 			        				// This Recipient ID is actually available at the moment. Add it to the local list
-<span class="nc" id="L241">			        				usedRecipientIds.get(idSize - 1).add(j);</span>
-<span class="nc" id="L242">			        				recipientIdAsInt = j;</span>
-<span class="nc" id="L243">			        				found = true;</span>
-<span class="nc" id="L244">			        				break;</span>
+<span class="nc" id="L245">			        				usedRecipientIds.get(idSize - 1).add(j);</span>
+<span class="nc" id="L246">			        				recipientIdAsInt = j;</span>
+<span class="nc" id="L247">			        				found = true;</span>
+<span class="nc" id="L248">			        				break;</span>
 			        			}
 			        			
 			        		}
 	        			}
-<span class="nc" id="L249">		        		catch(CoapOSException e) {</span>
+<span class="nc" id="L253">		        		catch(CoapOSException e) {</span>
 	        				// Multiple Security Contexts with this Recipient ID exist and it was not tracked!
 	        				// Update the local list of used Recipient IDs, then move on to the next candidate
-<span class="nc" id="L252">	        				usedRecipientIds.get(idSize - 1).add(j);</span>
-<span class="nc" id="L253">	        				continue;</span>
-<span class="nc" id="L254">		        		}</span>
+<span class="nc" id="L256">	        				usedRecipientIds.get(idSize - 1).add(j);</span>
+<span class="nc" id="L257">	        				continue;</span>
+<span class="nc" id="L258">		        		}</span>
 		        			
 			        }
 			        
-<span class="nc bnc" id="L258" title="All 2 branches missed.">			        if (found)</span>
-<span class="nc" id="L259">			        	break;</span>
+<span class="nc bnc" id="L262" title="All 2 branches missed.">			        if (found)</span>
+<span class="nc" id="L263">			        	break;</span>
 			        	
 		        }
-<span class="nc" id="L262">        	}</span>
-<span class="nc" id="L263">        }</span>
+<span class="nc" id="L266">        	}</span>
+<span class="nc" id="L267">        }</span>
 
-<span class="nc bnc" id="L265" title="All 2 branches missed.">        if (!found) {</span>
-<span class="nc" id="L266">            throw new AceException(&quot;No Recipient ID available to use&quot;);</span>
+<span class="nc bnc" id="L269" title="All 2 branches missed.">        if (!found) {</span>
+<span class="nc" id="L270">            throw new AceException(&quot;No Recipient ID available to use&quot;);</span>
         }
-<span class="nc" id="L268">        payload.Add(Constants.ACE_CLIENT_RECIPIENTID, recipientId);</span>
+<span class="nc" id="L272">        payload.Add(Constants.ACE_CLIENT_RECIPIENTID, recipientId);</span>
         
         
         
-<span class="nc" id="L272">        Response resp = null;</span>
-<span class="nc" id="L273">        CoapClient client = new CoapClient(rsAddr);</span>
+<span class="nc" id="L276">        Response resp = null;</span>
+<span class="nc" id="L277">        CoapClient client = new CoapClient(rsAddr);</span>
                 
         try {
-<span class="nc" id="L276">            LOGGER.finest(&quot;Sending request payload: &quot; + payload);</span>
-<span class="nc" id="L277">            resp = client.post(</span>
-<span class="nc" id="L278">                    payload.EncodeToBytes(), </span>
-<span class="nc" id="L279">                    Constants.APPLICATION_ACE_CBOR).advanced();</span>
-<span class="nc" id="L280">        } catch (ConnectorException | IOException ex) {</span>
-<span class="nc bnc" id="L281" title="All 2 branches missed.">        	if (recipientIdAsInt != -1) {</span>
-<span class="nc" id="L282">        		usedRecipientIds.get(recipientId.length - 1).remove(recipientIdAsInt);</span>
+<span class="nc" id="L280">            LOGGER.finest(&quot;Sending request payload: &quot; + payload);</span>
+<span class="nc" id="L281">            resp = client.post(</span>
+<span class="nc" id="L282">                    payload.EncodeToBytes(), </span>
+<span class="nc" id="L283">                    Constants.APPLICATION_ACE_CBOR).advanced();</span>
+<span class="nc" id="L284">        } catch (ConnectorException | IOException ex) {</span>
+<span class="nc bnc" id="L285" title="All 2 branches missed.">        	if (recipientIdAsInt != -1) {</span>
+<span class="nc" id="L286">        		usedRecipientIds.get(recipientId.length - 1).remove(recipientIdAsInt);</span>
         	}
-<span class="nc" id="L284">            LOGGER.severe(&quot;Connector error: &quot; + ex.getMessage());</span>
-<span class="nc" id="L285">            throw new AceException(ex.getMessage());</span>
-<span class="nc" id="L286">        }</span>
+<span class="nc" id="L288">            LOGGER.severe(&quot;Connector error: &quot; + ex.getMessage());</span>
+<span class="nc" id="L289">            throw new AceException(ex.getMessage());</span>
+<span class="nc" id="L290">        }</span>
 
-<span class="nc bnc" id="L288" title="All 2 branches missed.">        if (resp == null) {</span>
-<span class="nc" id="L289">            throw new AceException(&quot;RS did not respond&quot;);</span>
+<span class="nc bnc" id="L292" title="All 2 branches missed.">        if (resp == null) {</span>
+<span class="nc" id="L293">            throw new AceException(&quot;RS did not respond&quot;);</span>
         }
         CBORObject rsPayload;
         try {
-<span class="nc" id="L293">            rsPayload = CBORObject.DecodeFromBytes(resp.getPayload());</span>
-<span class="nc" id="L294">        } catch (CBORException e) {</span>
-<span class="nc" id="L295">            throw new AceException(&quot;Error parsing CBOR payload: &quot; </span>
-<span class="nc" id="L296">                    + e.getMessage());</span>
-<span class="nc" id="L297">        }</span>
+<span class="nc" id="L297">            rsPayload = CBORObject.DecodeFromBytes(resp.getPayload());</span>
+<span class="nc" id="L298">        } catch (CBORException e) {</span>
+<span class="nc" id="L299">            throw new AceException(&quot;Error parsing CBOR payload: &quot; </span>
+<span class="nc" id="L300">                    + e.getMessage());</span>
+<span class="nc" id="L301">        }</span>
         
-<span class="nc bnc" id="L299" title="All 2 branches missed.">        if (!rsPayload.getType().equals(CBORType.Map)) {</span>
-<span class="nc" id="L300">            throw new AceException(&quot;RS didn't respond with a CBOR map&quot;);</span>
+<span class="nc bnc" id="L303" title="All 2 branches missed.">        if (!rsPayload.getType().equals(CBORType.Map)) {</span>
+<span class="nc" id="L304">            throw new AceException(&quot;RS didn't respond with a CBOR map&quot;);</span>
         }
         
-<span class="nc bnc" id="L303" title="All 2 branches missed.">        if (askForSignInfo) {</span>
+<span class="nc bnc" id="L307" title="All 2 branches missed.">        if (askForSignInfo) {</span>
         	
-<span class="nc bnc" id="L305" title="All 2 branches missed.">        	if (rsPayload.ContainsKey(CBORObject.FromObject(Constants.SIGN_INFO)) &amp;&amp;</span>
-<span class="nc bnc" id="L306" title="All 2 branches missed.">        		rsPayload.get(CBORObject.FromObject(Constants.SIGN_INFO)).getType() != CBORType.Array) {</span>
-<span class="nc" id="L307">        			usedRecipientIds.get(recipientId.length - 1).remove(recipientIdAsInt);</span>
-<span class="nc" id="L308">                	throw new AceException(&quot;Malformed sign_info in the RS response&quot;);</span>
+<span class="nc bnc" id="L309" title="All 2 branches missed.">        	if (rsPayload.ContainsKey(CBORObject.FromObject(Constants.SIGN_INFO)) &amp;&amp;</span>
+<span class="nc bnc" id="L310" title="All 2 branches missed.">        		rsPayload.get(CBORObject.FromObject(Constants.SIGN_INFO)).getType() != CBORType.Array) {</span>
+<span class="nc" id="L311">        			usedRecipientIds.get(recipientId.length - 1).remove(recipientIdAsInt);</span>
+<span class="nc" id="L312">                	throw new AceException(&quot;Malformed sign_info in the RS response&quot;);</span>
         	}
 
         }
         
-<span class="nc bnc" id="L313" title="All 2 branches missed.">        if (askForEcdhInfo) {</span>
+<span class="nc bnc" id="L317" title="All 2 branches missed.">        if (askForEcdhInfo) {</span>
         	
-<span class="nc bnc" id="L315" title="All 2 branches missed.">        	if (rsPayload.ContainsKey(CBORObject.FromObject(Constants.ECDH_INFO)) &amp;&amp;</span>
-<span class="nc bnc" id="L316" title="All 2 branches missed.">        		rsPayload.get(CBORObject.FromObject(Constants.ECDH_INFO)).getType() != CBORType.Array) {</span>
-<span class="nc" id="L317">        			usedRecipientIds.get(recipientId.length - 1).remove(recipientIdAsInt);</span>
-<span class="nc" id="L318">                	throw new AceException(&quot;Malformed ecdh_info in the RS response&quot;);</span>
+<span class="nc bnc" id="L319" title="All 2 branches missed.">        	if (rsPayload.ContainsKey(CBORObject.FromObject(Constants.ECDH_INFO)) &amp;&amp;</span>
+<span class="nc bnc" id="L320" title="All 2 branches missed.">        		rsPayload.get(CBORObject.FromObject(Constants.ECDH_INFO)).getType() != CBORType.Array) {</span>
+<span class="nc" id="L321">        			usedRecipientIds.get(recipientId.length - 1).remove(recipientIdAsInt);</span>
+<span class="nc" id="L322">                	throw new AceException(&quot;Malformed ecdh_info in the RS response&quot;);</span>
         	}
 
         }
         
-<span class="nc" id="L323">        CBORObject n2C = rsPayload.get(</span>
-<span class="nc" id="L324">                CBORObject.FromObject(Constants.NONCE2));</span>
-<span class="nc bnc" id="L325" title="All 4 branches missed.">        if (n2C == null || !n2C.getType().equals(CBORType.ByteString)) {</span>
-<span class="nc" id="L326">            throw new AceException(&quot;Missing or malformed 'nonce2' in RS response&quot;);</span>
+<span class="nc" id="L327">        CBORObject n2C = rsPayload.get(</span>
+<span class="nc" id="L328">                CBORObject.FromObject(Constants.NONCE2));</span>
+<span class="nc bnc" id="L329" title="All 4 branches missed.">        if (n2C == null || !n2C.getType().equals(CBORType.ByteString)) {</span>
+<span class="nc" id="L330">            throw new AceException(&quot;Missing or malformed 'nonce2' in RS response&quot;);</span>
         }
                 
-<span class="nc" id="L329">        byte[] n2 = n2C.GetByteString();</span>
+<span class="nc" id="L333">        byte[] n2 = n2C.GetByteString();</span>
         
-<span class="nc" id="L331">        CBORObject senderIdCBOR = rsPayload.get(</span>
-<span class="nc" id="L332">                CBORObject.FromObject(Constants.ACE_SERVER_RECIPIENTID));</span>
-<span class="nc bnc" id="L333" title="All 4 branches missed.">        if (senderIdCBOR == null || !senderIdCBOR.getType().equals(CBORType.ByteString)) {</span>
-<span class="nc" id="L334">            throw new AceException(&quot;Missing or malformed 'id2' in RS response&quot;);</span>
+<span class="nc" id="L335">        CBORObject senderIdCBOR = rsPayload.get(</span>
+<span class="nc" id="L336">                CBORObject.FromObject(Constants.ACE_SERVER_RECIPIENTID));</span>
+<span class="nc bnc" id="L337" title="All 4 branches missed.">        if (senderIdCBOR == null || !senderIdCBOR.getType().equals(CBORType.ByteString)) {</span>
+<span class="nc" id="L338">            throw new AceException(&quot;Missing or malformed 'id2' in RS response&quot;);</span>
         }
         
-<span class="nc" id="L337">        byte[] senderId = senderIdCBOR.GetByteString();</span>
+<span class="nc" id="L341">        byte[] senderId = senderIdCBOR.GetByteString();</span>
         
 		// The Recipient ID must be different than what offered by the Resource Server in the 'id2' parameter
-<span class="nc bnc" id="L340" title="All 2 branches missed.">		if(Arrays.equals(senderId, recipientId)) {</span>
-<span class="nc" id="L341">            throw new AceException(&quot;The Resource Server returned the ID offered by the Client&quot;);</span>
+<span class="nc bnc" id="L344" title="All 2 branches missed.">		if(Arrays.equals(senderId, recipientId)) {</span>
+<span class="nc" id="L345">            throw new AceException(&quot;The Resource Server returned the ID offered by the Client&quot;);</span>
 		}
         
-<span class="nc" id="L344">    	cnf.get(Constants.OSCORE_Input_Material).Add(Constants.OS_CLIENTID, CBORObject.FromObject(senderId));</span>
-<span class="nc" id="L345">    	cnf.get(Constants.OSCORE_Input_Material).Add(Constants.OS_SERVERID, CBORObject.FromObject(recipientId));</span>
+<span class="nc" id="L348">    	cnf.get(Constants.OSCORE_Input_Material).Add(Constants.OS_CLIENTID, CBORObject.FromObject(senderId));</span>
+<span class="nc" id="L349">    	cnf.get(Constants.OSCORE_Input_Material).Add(Constants.OS_SERVERID, CBORObject.FromObject(recipientId));</span>
         
-<span class="nc" id="L347">        OscoreSecurityContext osc = new OscoreSecurityContext(cnf);</span>
+<span class="nc" id="L351">        OscoreSecurityContext osc = new OscoreSecurityContext(cnf);</span>
         
-<span class="nc" id="L349">        OSCoreCtx ctx = osc.getContext(true, n1, n2);</span>
+<span class="nc" id="L353">        OSCoreCtx ctx = osc.getContext(true, n1, n2);</span>
         
-<span class="nc" id="L351">        synchronized(db) {</span>
+<span class="nc" id="L355">        synchronized(db) {</span>
         	
-<span class="nc" id="L353">        	boolean install = true;</span>
+<span class="nc" id="L357">        	boolean install = true;</span>
         	
 			try {
         			
 				// Double check in the database that the OSCORE Security Context
 				// with the selected Recipient ID is actually still not present
-<span class="nc bnc" id="L359" title="All 2 branches missed.">    			if (db.getContext(recipientId, contextId) != null) {</span>
+<span class="nc bnc" id="L363" title="All 2 branches missed.">    			if (db.getContext(recipientId, contextId) != null) {</span>
     				// A Security Context with this Recipient ID exists!
-<span class="nc" id="L361">    				install = false;</span>
+<span class="nc" id="L365">    				install = false;</span>
     			}        			
 			}
-<span class="nc" id="L364">    		catch(CoapOSException e) {</span>
+<span class="nc" id="L368">    		catch(CoapOSException e) {</span>
 				// Multiple Security Contexts with this Recipient ID exist!
-<span class="nc" id="L366">				install = false;</span>
-<span class="nc" id="L367">    		}</span>
+<span class="nc" id="L370">				install = false;</span>
+<span class="nc" id="L371">    		}</span>
         	
-<span class="nc bnc" id="L369" title="All 2 branches missed.">			if (install)</span>
-<span class="nc" id="L370">				db.addContext(rsAddr, ctx);</span>
+<span class="nc bnc" id="L373" title="All 2 branches missed.">			if (install)</span>
+<span class="nc" id="L374">				db.addContext(rsAddr, ctx);</span>
 			else
-<span class="nc" id="L372">				throw new AceException(&quot;An OSCORE Security Context with the same Recipient ID&quot;</span>
+<span class="nc" id="L376">				throw new AceException(&quot;An OSCORE Security Context with the same Recipient ID&quot;</span>
 						               + &quot; has been installed while running the OSCORE profile&quot;);
-<span class="nc" id="L374">        }</span>
+<span class="nc" id="L378">        }</span>
         
-<span class="nc" id="L376">        return resp;</span>
+<span class="nc" id="L380">        return resp;</span>
         
     }
     
@@ -396,95 +400,95 @@ import se.sics.ace.coap.rs.oscoreProfile.OscoreSecurityContext;
      */
     public static CoapResponse postTokenUpdate(String rsAddr, Response asResp, boolean askForSignInfo,
     										   boolean askForEcdhInfo, OSCoreCtxDB db) throws AceException, OSException {
-<span class="nc bnc" id="L399" title="All 2 branches missed.">        if (asResp == null) {</span>
-<span class="nc" id="L400">            throw new AceException(&quot;asResp cannot be null when POSTing to authz-info&quot;);</span>
+<span class="nc bnc" id="L403" title="All 2 branches missed.">        if (asResp == null) {</span>
+<span class="nc" id="L404">            throw new AceException(&quot;asResp cannot be null when POSTing to authz-info&quot;);</span>
         }
         
         CBORObject asPayload;
         
         try {
-<span class="nc" id="L406">            asPayload = CBORObject.DecodeFromBytes(asResp.getPayload());</span>
-<span class="nc" id="L407">        } catch (CBORException e) {</span>
-<span class="nc" id="L408">            throw new AceException(&quot;Error parsing CBOR payload: &quot; + e.getMessage());</span>
-<span class="nc" id="L409">        }</span>
+<span class="nc" id="L410">            asPayload = CBORObject.DecodeFromBytes(asResp.getPayload());</span>
+<span class="nc" id="L411">        } catch (CBORException e) {</span>
+<span class="nc" id="L412">            throw new AceException(&quot;Error parsing CBOR payload: &quot; + e.getMessage());</span>
+<span class="nc" id="L413">        }</span>
                
-<span class="nc bnc" id="L411" title="All 2 branches missed.">        if (!asPayload.getType().equals(CBORType.Map)) {</span>
-<span class="nc" id="L412">            throw new AceException(&quot;AS response was not a CBOR map&quot;);</span>
+<span class="nc bnc" id="L415" title="All 2 branches missed.">        if (!asPayload.getType().equals(CBORType.Map)) {</span>
+<span class="nc" id="L416">            throw new AceException(&quot;AS response was not a CBOR map&quot;);</span>
         }
         
-<span class="nc" id="L415">        CBORObject token = asPayload.get(CBORObject.FromObject(Constants.ACCESS_TOKEN));</span>
-<span class="nc bnc" id="L416" title="All 2 branches missed.">        if (token == null) {</span>
-<span class="nc" id="L417">            throw new AceException(&quot;AS response did not contain a token&quot;);</span>
+<span class="nc" id="L419">        CBORObject token = asPayload.get(CBORObject.FromObject(Constants.ACCESS_TOKEN));</span>
+<span class="nc bnc" id="L420" title="All 2 branches missed.">        if (token == null) {</span>
+<span class="nc" id="L421">            throw new AceException(&quot;AS response did not contain a token&quot;);</span>
         }
-<span class="nc bnc" id="L419" title="All 2 branches missed.">        if (token.getType() != CBORType.ByteString) {</span>
-<span class="nc" id="L420">            throw new AceException(&quot;The token must be a CBOR byte string&quot;);</span>
-        }
-        
-<span class="nc bnc" id="L423" title="All 2 branches missed.">        if (asPayload.ContainsKey(Constants.CNF)) {</span>
-<span class="nc" id="L424">            throw new AceException(&quot;AS response must not contain a cnf&quot;);</span>
+<span class="nc bnc" id="L423" title="All 2 branches missed.">        if (token.getType() != CBORType.ByteString) {</span>
+<span class="nc" id="L424">            throw new AceException(&quot;The token must be a CBOR byte string&quot;);</span>
         }
         
-<span class="nc" id="L427">        CBORObject payload = CBORObject.NewMap();</span>
-<span class="nc" id="L428">        payload.Add(Constants.ACCESS_TOKEN, token);</span>
+<span class="nc bnc" id="L427" title="All 2 branches missed.">        if (asPayload.ContainsKey(Constants.CNF)) {</span>
+<span class="nc" id="L428">            throw new AceException(&quot;AS response must not contain a cnf&quot;);</span>
+        }
         
-<span class="nc bnc" id="L430" title="All 2 branches missed.">        if (askForSignInfo)</span>
-<span class="nc" id="L431">        	payload.Add(Constants.SIGN_INFO, CBORObject.Null);</span>
+<span class="nc" id="L431">        CBORObject payload = CBORObject.NewMap();</span>
+<span class="nc" id="L432">        payload.Add(Constants.ACCESS_TOKEN, token);</span>
         
-<span class="nc bnc" id="L433" title="All 2 branches missed.">        if (askForEcdhInfo)</span>
-<span class="nc" id="L434">        	payload.Add(Constants.ECDH_INFO, CBORObject.Null);</span>
+<span class="nc bnc" id="L434" title="All 2 branches missed.">        if (askForSignInfo)</span>
+<span class="nc" id="L435">        	payload.Add(Constants.SIGN_INFO, CBORObject.Null);</span>
         
-<span class="nc" id="L436">    	CoapResponse resp = null;</span>
+<span class="nc bnc" id="L437" title="All 2 branches missed.">        if (askForEcdhInfo)</span>
+<span class="nc" id="L438">        	payload.Add(Constants.ECDH_INFO, CBORObject.Null);</span>
+        
+<span class="nc" id="L440">    	CoapResponse resp = null;</span>
 
     	// The Token has to be posted through an OSCORE-protected request
-<span class="nc" id="L439">        LOGGER.finest(&quot;Sending request payload: &quot; + payload);</span>
-<span class="nc" id="L440">        CoapClient client = OSCOREProfileRequests.getClient(new InetSocketAddress(</span>
+<span class="nc" id="L443">        LOGGER.finest(&quot;Sending request payload: &quot; + payload);</span>
+<span class="nc" id="L444">        CoapClient client = OSCOREProfileRequests.getClient(new InetSocketAddress(</span>
         		rsAddr, CoAP.DEFAULT_COAP_PORT), db);
     	
-<span class="nc" id="L443">        Request req = new Request(CoAP.Code.POST);</span>
-<span class="nc" id="L444">        req.getOptions().setContentFormat(Constants.APPLICATION_ACE_CBOR);</span>
-<span class="nc" id="L445">        req.getOptions().setOscore(new byte[0]);</span>
-<span class="nc" id="L446">        req.setPayload(payload.EncodeToBytes());</span>
+<span class="nc" id="L447">        Request req = new Request(CoAP.Code.POST);</span>
+<span class="nc" id="L448">        req.getOptions().setContentFormat(Constants.APPLICATION_ACE_CBOR);</span>
+<span class="nc" id="L449">        req.getOptions().setOscore(new byte[0]);</span>
+<span class="nc" id="L450">        req.setPayload(payload.EncodeToBytes());</span>
         try {
-<span class="nc" id="L448">        	resp = client.advanced(req);</span>
-<span class="nc" id="L449">		} catch (ConnectorException | IOException ex) {</span>
-<span class="nc" id="L450">            LOGGER.severe(&quot;Connector error: &quot; + ex.getMessage());</span>
-<span class="nc" id="L451">            throw new AceException(ex.getMessage());</span>
-<span class="nc" id="L452">		}</span>
+<span class="nc" id="L452">        	resp = client.advanced(req);</span>
+<span class="nc" id="L453">		} catch (ConnectorException | IOException ex) {</span>
+<span class="nc" id="L454">            LOGGER.severe(&quot;Connector error: &quot; + ex.getMessage());</span>
+<span class="nc" id="L455">            throw new AceException(ex.getMessage());</span>
+<span class="nc" id="L456">		}</span>
         
-<span class="nc bnc" id="L454" title="All 2 branches missed.">        if (resp == null) {</span>
-<span class="nc" id="L455">            throw new AceException(&quot;RS did not respond&quot;);</span>
+<span class="nc bnc" id="L458" title="All 2 branches missed.">        if (resp == null) {</span>
+<span class="nc" id="L459">            throw new AceException(&quot;RS did not respond&quot;);</span>
         }
         
         CBORObject rsPayload;
         try {
-<span class="nc" id="L460">            rsPayload = CBORObject.DecodeFromBytes(resp.getPayload());</span>
-<span class="nc" id="L461">        } catch (CBORException e) {</span>
-<span class="nc" id="L462">            throw new AceException(&quot;Error parsing CBOR payload: &quot; + e.getMessage());</span>
-<span class="nc" id="L463">        }</span>
+<span class="nc" id="L464">            rsPayload = CBORObject.DecodeFromBytes(resp.getPayload());</span>
+<span class="nc" id="L465">        } catch (CBORException e) {</span>
+<span class="nc" id="L466">            throw new AceException(&quot;Error parsing CBOR payload: &quot; + e.getMessage());</span>
+<span class="nc" id="L467">        }</span>
         
-<span class="nc bnc" id="L465" title="All 2 branches missed.">        if (!rsPayload.getType().equals(CBORType.Map)) {</span>
-<span class="nc" id="L466">            throw new AceException(&quot;RS didn't respond with a CBOR map&quot;);</span>
+<span class="nc bnc" id="L469" title="All 2 branches missed.">        if (!rsPayload.getType().equals(CBORType.Map)) {</span>
+<span class="nc" id="L470">            throw new AceException(&quot;RS didn't respond with a CBOR map&quot;);</span>
         }
         
-<span class="nc bnc" id="L469" title="All 2 branches missed.">        if (askForSignInfo) {</span>
+<span class="nc bnc" id="L473" title="All 2 branches missed.">        if (askForSignInfo) {</span>
         	        	
-<span class="nc bnc" id="L471" title="All 2 branches missed.">        	if (rsPayload.ContainsKey(CBORObject.FromObject(Constants.SIGN_INFO)) &amp;&amp;</span>
-<span class="nc bnc" id="L472" title="All 2 branches missed.">        		rsPayload.get(CBORObject.FromObject(Constants.SIGN_INFO)).getType() != CBORType.Array) {</span>
-<span class="nc" id="L473">                	throw new AceException(&quot;Malformed sign_info in the RS response&quot;);</span>
+<span class="nc bnc" id="L475" title="All 2 branches missed.">        	if (rsPayload.ContainsKey(CBORObject.FromObject(Constants.SIGN_INFO)) &amp;&amp;</span>
+<span class="nc bnc" id="L476" title="All 2 branches missed.">        		rsPayload.get(CBORObject.FromObject(Constants.SIGN_INFO)).getType() != CBORType.Array) {</span>
+<span class="nc" id="L477">                	throw new AceException(&quot;Malformed sign_info in the RS response&quot;);</span>
         	}
 
         }
         
-<span class="nc bnc" id="L478" title="All 2 branches missed.">        if (askForEcdhInfo) {</span>
+<span class="nc bnc" id="L482" title="All 2 branches missed.">        if (askForEcdhInfo) {</span>
         	
-<span class="nc bnc" id="L480" title="All 2 branches missed.">        	if (rsPayload.ContainsKey(CBORObject.FromObject(Constants.ECDH_INFO)) &amp;&amp;</span>
-<span class="nc bnc" id="L481" title="All 2 branches missed.">        		rsPayload.get(CBORObject.FromObject(Constants.ECDH_INFO)).getType() != CBORType.Array) {</span>
-<span class="nc" id="L482">                	throw new AceException(&quot;Malformed ecdh_info in the RS response&quot;);</span>
+<span class="nc bnc" id="L484" title="All 2 branches missed.">        	if (rsPayload.ContainsKey(CBORObject.FromObject(Constants.ECDH_INFO)) &amp;&amp;</span>
+<span class="nc bnc" id="L485" title="All 2 branches missed.">        		rsPayload.get(CBORObject.FromObject(Constants.ECDH_INFO)).getType() != CBORType.Array) {</span>
+<span class="nc" id="L486">                	throw new AceException(&quot;Malformed ecdh_info in the RS response&quot;);</span>
         	}
 
         }
         
-<span class="nc" id="L487">        return resp;</span>
+<span class="nc" id="L491">        return resp;</span>
         
     }
     
@@ -505,22 +509,22 @@ import se.sics.ace.coap.rs.oscoreProfile.OscoreSecurityContext;
      */
     public static CoapClient getClient(InetSocketAddress serverAddress, OSCoreCtxDB db) 
             throws AceException, OSException {
-<span class="pc bpc" id="L508" title="2 of 4 branches missed.">        if (serverAddress == null || serverAddress.getHostString() == null) {</span>
-<span class="nc" id="L509">            throw new IllegalArgumentException(</span>
+<span class="pc bpc" id="L512" title="2 of 4 branches missed.">        if (serverAddress == null || serverAddress.getHostString() == null) {</span>
+<span class="nc" id="L513">            throw new IllegalArgumentException(</span>
                     &quot;Client requires a non-null server address&quot;);
         }
 
-<span class="pc bpc" id="L513" title="1 of 2 branches missed.">        if (db.getContext(serverAddress.getHostName()) == null) {</span>
-<span class="nc" id="L514">            throw new AceException(&quot;OSCORE context not set for address: &quot; </span>
+<span class="pc bpc" id="L517" title="1 of 2 branches missed.">        if (db.getContext(serverAddress.getHostName()) == null) {</span>
+<span class="nc" id="L518">            throw new AceException(&quot;OSCORE context not set for address: &quot; </span>
                     + serverAddress);
         }
-<span class="fc" id="L517">        CoapEndpoint.Builder builder = new CoapEndpoint.Builder();</span>
-<span class="fc" id="L518">        builder.setCoapStackFactory(new OSCoreCoapStackFactory());</span>
-<span class="fc" id="L519">        builder.setCustomCoapStackArgument(db);</span>
-<span class="fc" id="L520">        Endpoint clientEndpoint = builder.build();</span>
-<span class="fc" id="L521">        CoapClient client = new CoapClient(serverAddress.getHostString());</span>
-<span class="fc" id="L522">        client.setEndpoint(clientEndpoint);</span>
-<span class="fc" id="L523">        return client;    </span>
+<span class="fc" id="L521">        CoapEndpoint.Builder builder = new CoapEndpoint.Builder();</span>
+<span class="fc" id="L522">        builder.setCoapStackFactory(new OSCoreCoapStackFactory());</span>
+<span class="fc" id="L523">        builder.setCustomCoapStackArgument(db);</span>
+<span class="fc" id="L524">        Endpoint clientEndpoint = builder.build();</span>
+<span class="fc" id="L525">        CoapClient client = new CoapClient(serverAddress.getHostString());</span>
+<span class="fc" id="L526">        client.setEndpoint(clientEndpoint);</span>
+<span class="fc" id="L527">        return client;    </span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.6.202009150832</span></div></body></html>
