@@ -138,6 +138,7 @@ public class OscoreAdminClient {
 		// Set admin name, AS and GM to use from command line arguments
 		String memberName = "admin1";
 		int delay = 0;
+		int checkInterval = 0;
 		for (int i = 0; i < args.length; i++) {
 			if (args[i].equals("-name")) {
 				memberName = args[i + 1];
@@ -152,6 +153,9 @@ public class OscoreAdminClient {
 				i++;
 			} else if (args[i].toLowerCase().endsWith("-delay")) {
 				delay = Integer.parseInt(args[i + 1]);
+				i++;
+			} else if (args[i].toLowerCase().endsWith("-check")) {
+				checkInterval = Integer.parseInt(args[i + 1]);
 				i++;
 			} else if (args[i].toLowerCase().endsWith("-pause")) {
 				pause = Boolean.parseBoolean(args[i + 1]);
@@ -195,6 +199,47 @@ public class OscoreAdminClient {
 		System.out.println("\tMember name: " + memberName);
 		System.out.println("\tKey to AS: " + StringUtil.byteArray2Hex(keyToAS));
 
+		// Perform the group configuration. If regular checking is enabled,
+		// then keep checking that the groups exist at the GM, and perform the
+		// group configuration again if they do not (for instance after a
+		// restart of the GM).
+		boolean configure = true;
+		while (true) {
+			if (configure) {
+				configureGroups(memberName, keyToAS);
+			}
+
+			if (checkInterval <= 0) {
+				break;
+			}
+
+			// No pausing from here on
+			pause = false;
+
+			try {
+				Thread.sleep(checkInterval * 1000);
+			} catch (InterruptedException e) {
+				System.err.println("Failed to sleep before checking the groups");
+			}
+
+			configure = !groupsExist(GM_HOST, GM_PORT, db);
+			if (configure) {
+				System.out.println("The groups are not available at the GM. Performing the group configuration again.");
+			}
+		}
+
+		System.out.println("Admin config has finished");
+	}
+
+	/**
+	 * Request a Token from the AS, post it to the GM and create the groups
+	 * that do not exist at the GM.
+	 * 
+	 * @param memberName name of the administrator
+	 * @param keyToAS key shared with the AS
+	 */
+	private static void configureGroups(String memberName, byte[] keyToAS) {
+
 		printPause(memberName, "Will now request Token from AS");
 
 		// Request Token from AS
@@ -226,13 +271,44 @@ public class OscoreAdminClient {
 		boolean adminSuccess = false;
 		try {
 			adminSuccess = testAdminRequestToGM(memberName, GM_HOST, GM_PORT, db, responseFromAS);
-		} catch (Exception e1) {
+		} catch (Exception | AssertionError e1) {
 			System.err.println("Failed Token post and group creation");
 			e1.printStackTrace();
 		}
 
 		System.out.println("Admin config successful: " + adminSuccess);
-		System.out.println("Admin config has finished");
+	}
+
+	/**
+	 * Check if the groups exist at the GM.
+	 * 
+	 * @param rsAddr address of the GM
+	 * @param portNumberRSnosec port of the GM
+	 * @param ctxDB the OSCORE context database
+	 * @return true if the GM answers and lists both groups
+	 */
+	private static boolean groupsExist(String rsAddr, int portNumberRSnosec, OSCoreCtxDB ctxDB) {
+
+		CoapClient c = null;
+		try {
+			c = OSCOREProfileRequests.getClient(new InetSocketAddress(
+					"coap://" + rsAddr + ":" + portNumberRSnosec + "/" + groupCollectionResourcePath, GM_PORT), ctxDB);
+			c.setTimeout((long) 10 * 1000);
+
+			Request adminReq = new Request(CoAP.Code.GET);
+			adminReq.getOptions().setOscore(new byte[0]);
+			CoapResponse groupList = c.advanced(adminReq);
+
+			return groupExists(groupList, KeyStorage.newGroupName1) && groupExists(groupList, KeyStorage.newGroupName2);
+		} catch (Exception e) {
+			return false;
+		} finally {
+			if (c != null) {
+				// Release the endpoint that was created for this check
+				c.getEndpoint().destroy();
+				c.shutdown();
+			}
+		}
 	}
 
 	/**
@@ -634,7 +710,7 @@ public class OscoreAdminClient {
 	 * Print help message with valid command line arguments
 	 */
 	private static void printHelp() {
-		System.out.println("Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [-delay Seconds ] [ -help ]");
+		System.out.println("Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [-delay Seconds ] [ -check Seconds ] [ -pause true|false ] [ -help ]");
 
 		System.out.println("Options:");
 
@@ -649,6 +725,9 @@ public class OscoreAdminClient {
 
 		System.out.print("-delay");
 		System.out.println("\t Delay in seconds before starting");
+
+		System.out.print("-check");
+		System.out.println("\t Check at this interval in seconds that the groups exist, and create them again if not [Default: 0, no checking]");
 
 		System.out.print("-pause");
 		System.out.println("\t Enable pausing during execution (for demo) [Default: true]");

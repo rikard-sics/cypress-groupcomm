@@ -449,7 +449,7 @@ public class Tools {
 		int count = 0;
 		while (soc == null) {
 			try {
-				System.out.print("Attempting to reach MySQL database at: " + dbConnString + " ...");
+				System.out.print("Attempting to reach MySQL database at: " + dbUri.getHost() + ":" + dbUri.getPort() + " ...");
 				if (count % 2 == 0) {
 					System.out.print(".");
 				}

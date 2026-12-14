@@ -1206,7 +1206,7 @@ public class OscoreAsRsClient {
 	 * Print help message with valid command line arguments
 	 */
 	private static void printHelp() {
-		System.out.println("Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [-delay Seconds ] [ -help ]");
+		System.out.println("Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -pause true|false ] [ -yggio true|false ] [ -interface Name ] [ -ip Address ] [ -help ]");
 
 		System.out.println("Options:");
 

@@ -40,6 +40,9 @@ The following is the full list of command line parameters supported by the Oscor
 
 If the Group Manager or Authorization Server are running on a different host, the options *-gm* and *-as* can be used.  
 
+The OscoreAdminClient supports the *-check* parameter, with an interval in seconds. With it, the admin client keeps running after it has created the groups. It then checks at that interval that the groups exist at the Group Manager, and creates them again if they do not, for instance after a restart of the Group Manager. Without it, the admin client creates the groups once and ends.  
+Example: OscoreAdminClient -check 60  
+
 Furthermore, the OscoreAsServer supports the *-db* parameter to indicate a connection string for the database.  
 Example: "mysql://root:password@localhost:3306"  
 
