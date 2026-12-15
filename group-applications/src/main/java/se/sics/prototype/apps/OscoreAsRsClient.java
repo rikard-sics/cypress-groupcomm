@@ -136,6 +136,9 @@ public class OscoreAsRsClient {
 	// byte.
 	private static List<Set<Integer>> usedRecipientIds = new ArrayList<Set<Integer>>();
 
+	// CoAP clients created during the joining, to be released when it is done
+	private static List<CoapClient> joinClients = new ArrayList<CoapClient>();
+
 	private static final String rootGroupMembershipResource = "ace-group";
 
 	private static int signKeyCurve;
@@ -327,6 +330,8 @@ public class OscoreAsRsClient {
 			} catch (Exception | AssertionError e1) {
 				System.err.println("Failed Token post and Joining");
 				e1.printStackTrace();
+			} finally {
+				releaseClients();
 			}
 		}
 
@@ -350,6 +355,35 @@ public class OscoreAsRsClient {
 			System.err.print("Starting Group OSCORE applications: ");
 			e.printStackTrace();
 		}
+	}
+
+	/**
+	 * Get a CoAP client for requests to the GM during the joining. The client
+	 * is remembered, so that it can be released afterwards.
+	 * 
+	 * @param serverAddress the address of the GM
+	 * @param ctxDB the OSCORE context database
+	 * @return the CoAP client
+	 * @throws AceException on failure
+	 * @throws OSException on failure
+	 */
+	private static CoapClient getClient(InetSocketAddress serverAddress, OSCoreCtxDB ctxDB)
+			throws AceException, OSException {
+		CoapClient client = OSCOREProfileRequests.getClient(serverAddress, ctxDB);
+		joinClients.add(client);
+		return client;
+	}
+
+	/**
+	 * Release the CoAP clients that were created during the joining, together
+	 * with their endpoints.
+	 */
+	private static void releaseClients() {
+		for (CoapClient client : joinClients) {
+			client.getEndpoint().destroy();
+			client.shutdown();
+		}
+		joinClients.clear();
 	}
 
 	/**
@@ -575,7 +609,7 @@ public class OscoreAsRsClient {
 		// Now continue with the normal joining
 
 		printPause(memberName, "Will send Join request using OSCORE to GM.");
-		CoapClient c = OSCOREProfileRequests.getClient(new InetSocketAddress(
+		CoapClient c = getClient(new InetSocketAddress(
 				"coap://" + rsAddr + ":" + portNumberRSnosec + "/" + rootGroupMembershipResource + "/" + groupName,
 				portNumberRSnosec), ctxDB);
 
@@ -859,8 +893,7 @@ public class OscoreAsRsClient {
 		System.out.println("Sending to URI: " + "coap://" + rsAddr + ":" + portNumberRSnosec + "/"
 				+ rootGroupMembershipResource + "/" + KeyStorage.newGroupName1);
 
-		CoapClient c = OSCOREProfileRequests
-				.getClient(
+		CoapClient c = getClient(
 						new InetSocketAddress("coap://" + rsAddr + ":" + portNumberRSnosec + "/"
 								+ rootGroupMembershipResource + "/" + KeyStorage.newGroupName1, portNumberRSnosec),
 						ctxDB);
@@ -1028,7 +1061,7 @@ public class OscoreAsRsClient {
 				+ groupName;
 		System.out.println("Sending request to URI: " + targetUri);
 
-		CoapClient c = OSCOREProfileRequests.getClient(new InetSocketAddress(targetUri, portNumberRSnosec), ctxDB);
+		CoapClient c = getClient(new InetSocketAddress(targetUri, portNumberRSnosec), ctxDB);
 
 		Request gmReq = new Request(Code.GET, Type.CON);
 		gmReq.getOptions().setOscore(new byte[0]);
@@ -1045,7 +1078,7 @@ public class OscoreAsRsClient {
 				+ "/" + "num";
 		System.out.println("Sending request to URI: " + targetUri);
 
-		c = OSCOREProfileRequests.getClient(new InetSocketAddress(targetUri, portNumberRSnosec), ctxDB);
+		c = getClient(new InetSocketAddress(targetUri, portNumberRSnosec), ctxDB);
 
 		gmReq = new Request(Code.GET, Type.CON);
 		gmReq.getOptions().setOscore(new byte[0]);
@@ -1064,7 +1097,7 @@ public class OscoreAsRsClient {
 				+ "/" + "creds";
 		System.out.println("Sending request to URI: " + targetUri);
 
-		c = OSCOREProfileRequests.getClient(new InetSocketAddress(targetUri, portNumberRSnosec), ctxDB);
+		c = getClient(new InetSocketAddress(targetUri, portNumberRSnosec), ctxDB);
 
 		gmReq = new Request(Code.GET, Type.CON);
 		gmReq.getOptions().setOscore(new byte[0]);
@@ -1082,7 +1115,7 @@ public class OscoreAsRsClient {
 				+ "/" + "kdc-cred";
 		System.out.println("Sending request to URI: " + targetUri);
 
-		c = OSCOREProfileRequests.getClient(new InetSocketAddress(targetUri, portNumberRSnosec), ctxDB);
+		c = getClient(new InetSocketAddress(targetUri, portNumberRSnosec), ctxDB);
 
 		gmReq = new Request(Code.GET, Type.CON);
 		gmReq.getOptions().setOscore(new byte[0]);
