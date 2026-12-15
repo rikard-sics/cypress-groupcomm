@@ -131,7 +131,15 @@ import org.slf4j.LoggerFactory;
 <span class="nc" id="L131">			ret.setEdhoc();</span>
 		}
 
-<span class="fc" id="L134">		return ret;</span>
+		// Group communication proxy: the proxy reads or adds these options
+<span class="fc bfc" id="L135" title="All 2 branches covered.">		for (Option o : options.getOthers()) {</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">			if (o.getNumber() == OptionNumberRegistry.MULTICAST_TIMEOUT</span>
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">					|| o.getNumber() == OptionNumberRegistry.REPLY_FROM) {</span>
+<span class="fc" id="L138">				ret.addOption(o);</span>
+			}
+<span class="fc" id="L140">		}</span>
+
+<span class="fc" id="L142">		return ret;</span>
 	}
 
 	/**
@@ -142,53 +150,55 @@ import org.slf4j.LoggerFactory;
 	 * @return the option to be encrypted
 	 */
 	public static OptionSet prepareEoptions(OptionSet options) {
-<span class="fc" id="L145">		OptionSet ret = new OptionSet();</span>
+<span class="fc" id="L153">		OptionSet ret = new OptionSet();</span>
 
-<span class="fc bfc" id="L147" title="All 2 branches covered.">		for (Option o : options.asSortedList()) {</span>
-<span class="fc bfc" id="L148" title="All 3 branches covered.">			switch (o.getNumber()) {</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">		for (Option o : options.asSortedList()) {</span>
+<span class="fc bfc" id="L156" title="All 3 branches covered.">			switch (o.getNumber()) {</span>
 
 			case OptionNumberRegistry.URI_HOST:
 			case OptionNumberRegistry.URI_PORT:
 			case OptionNumberRegistry.PROXY_SCHEME:
 			case OptionNumberRegistry.OSCORE:
 			case OptionNumberRegistry.EDHOC: // EDHOC
+			case OptionNumberRegistry.MULTICAST_TIMEOUT: // Group communication proxy
+			case OptionNumberRegistry.REPLY_FROM: // Group communication proxy
 				// do not encrypt
-<span class="fc" id="L156">				break;</span>
+<span class="fc" id="L166">				break;</span>
 			case OptionNumberRegistry.PROXY_URI:
 				// create Uri-Path and Uri-Query
-<span class="fc" id="L159">				String proxyUri = ((StringOption) o).getStringValue();</span>
-<span class="fc" id="L160">				proxyUri = proxyUri.replace(&quot;coap://&quot;, &quot;&quot;);</span>
-<span class="fc" id="L161">				proxyUri = proxyUri.replace(&quot;coaps://&quot;, &quot;&quot;);</span>
-<span class="fc" id="L162">				int i = proxyUri.indexOf('/');</span>
-<span class="pc bpc" id="L163" title="1 of 2 branches missed.">				if (i &gt;= 0) {</span>
-<span class="fc" id="L164">					proxyUri = proxyUri.substring(i + 1, proxyUri.length());</span>
+<span class="fc" id="L169">				String proxyUri = ((StringOption) o).getStringValue();</span>
+<span class="fc" id="L170">				proxyUri = proxyUri.replace(&quot;coap://&quot;, &quot;&quot;);</span>
+<span class="fc" id="L171">				proxyUri = proxyUri.replace(&quot;coaps://&quot;, &quot;&quot;);</span>
+<span class="fc" id="L172">				int i = proxyUri.indexOf('/');</span>
+<span class="pc bpc" id="L173" title="1 of 2 branches missed.">				if (i &gt;= 0) {</span>
+<span class="fc" id="L174">					proxyUri = proxyUri.substring(i + 1, proxyUri.length());</span>
 				} else {// No Uri-Path and Uri-Query
 					break;
 				}
-<span class="fc" id="L168">				i = proxyUri.indexOf(&quot;?&quot;);</span>
-<span class="fc" id="L169">				String uriPath = proxyUri;</span>
-<span class="fc" id="L170">				String uriQuery = null;</span>
-<span class="pc bpc" id="L171" title="1 of 2 branches missed.">				if (i &gt;= 0) {</span>
-<span class="nc" id="L172">					uriPath = proxyUri.substring(0, i);</span>
-<span class="nc" id="L173">					uriQuery = proxyUri.substring(i + 1, proxyUri.length());</span>
+<span class="fc" id="L178">				i = proxyUri.indexOf(&quot;?&quot;);</span>
+<span class="fc" id="L179">				String uriPath = proxyUri;</span>
+<span class="fc" id="L180">				String uriQuery = null;</span>
+<span class="pc bpc" id="L181" title="1 of 2 branches missed.">				if (i &gt;= 0) {</span>
+<span class="nc" id="L182">					uriPath = proxyUri.substring(0, i);</span>
+<span class="nc" id="L183">					uriQuery = proxyUri.substring(i + 1, proxyUri.length());</span>
 				}
 
-<span class="pc bpc" id="L176" title="1 of 2 branches missed.">				if (uriPath != null) {</span>
-<span class="fc" id="L177">					ret.setUriPath(uriPath);</span>
+<span class="pc bpc" id="L186" title="1 of 2 branches missed.">				if (uriPath != null) {</span>
+<span class="fc" id="L187">					ret.setUriPath(uriPath);</span>
 				}
 
-<span class="pc bpc" id="L180" title="1 of 2 branches missed.">				if (uriQuery != null) {</span>
-<span class="nc" id="L181">					String[] uriQueries = uriQuery.split(&quot;&amp;&quot;);</span>
-<span class="nc bnc" id="L182" title="All 2 branches missed.">					for (int idx = 0; idx &lt; uriQueries.length; idx++) {</span>
-<span class="nc" id="L183">						ret.setUriQuery(uriQueries[idx]);</span>
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">				if (uriQuery != null) {</span>
+<span class="nc" id="L191">					String[] uriQueries = uriQuery.split(&quot;&amp;&quot;);</span>
+<span class="nc bnc" id="L192" title="All 2 branches missed.">					for (int idx = 0; idx &lt; uriQueries.length; idx++) {</span>
+<span class="nc" id="L193">						ret.setUriQuery(uriQueries[idx]);</span>
 					}
-<span class="nc" id="L185">				}</span>
+<span class="nc" id="L195">				}</span>
 				break;
 			default: // default is encrypt
-<span class="fc" id="L188">				ret.addOption(o);</span>
+<span class="fc" id="L198">				ret.addOption(o);</span>
 			}
-<span class="fc" id="L190">		}</span>
-<span class="fc" id="L191">		return ret;</span>
+<span class="fc" id="L200">		}</span>
+<span class="fc" id="L201">		return ret;</span>
 	}
 
 	/**
@@ -198,15 +208,15 @@ import org.slf4j.LoggerFactory;
 	 * @return a new optionSet which have had the non-special e options removed
 	 */
 	public static OptionSet discardEOptions(OptionSet optionSet) {
-<span class="fc" id="L201">		LOGGER.trace(&quot;Removing inner only E options from the outer options&quot;);</span>
-<span class="fc" id="L202">		OptionSet result = new OptionSet();</span>
+<span class="fc" id="L211">		LOGGER.trace(&quot;Removing inner only E options from the outer options&quot;);</span>
+<span class="fc" id="L212">		OptionSet result = new OptionSet();</span>
 
-<span class="fc bfc" id="L204" title="All 2 branches covered.">		for (Option opt : optionSet.asSortedList()) {</span>
-<span class="fc bfc" id="L205" title="All 2 branches covered.">			if (!allEOptions.contains(opt.getNumber())) {</span>
-<span class="fc" id="L206">				result.addOption(opt);</span>
+<span class="fc bfc" id="L214" title="All 2 branches covered.">		for (Option opt : optionSet.asSortedList()) {</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">			if (!allEOptions.contains(opt.getNumber())) {</span>
+<span class="fc" id="L216">				result.addOption(opt);</span>
 			}
-<span class="fc" id="L208">		}</span>
-<span class="fc" id="L209">		return result;</span>
+<span class="fc" id="L218">		}</span>
+<span class="fc" id="L219">		return result;</span>
 	}
 
 	/**
@@ -216,8 +226,8 @@ import org.slf4j.LoggerFactory;
 	 * @return request with fake code.
 	 */
 	public static Request setFakeCodeRequest(Request request) {
-<span class="fc bfc" id="L219" title="All 2 branches covered.">		Code fakeCode = request.getOptions().hasObserve() ? Code.FETCH : Code.POST;</span>
-<span class="fc" id="L220">		return requestWithNewCode(request, fakeCode);</span>
+<span class="fc bfc" id="L229" title="All 2 branches covered.">		Code fakeCode = request.getOptions().hasObserve() ? Code.FETCH : Code.POST;</span>
+<span class="fc" id="L230">		return requestWithNewCode(request, fakeCode);</span>
 	}
 
 	/**
@@ -228,7 +238,7 @@ import org.slf4j.LoggerFactory;
 	 * @return request with real code.
 	 */
 	public static Request setRealCodeRequest(Request request, Code realCode) {
-<span class="fc" id="L231">		return requestWithNewCode(request, realCode);</span>
+<span class="fc" id="L241">		return requestWithNewCode(request, realCode);</span>
 	}
 
 	/**
@@ -238,7 +248,7 @@ import org.slf4j.LoggerFactory;
 	 * @return response with fake code.
 	 */
 	public static Response setFakeCodeResponse(Response response) {
-<span class="fc" id="L241">		return responseWithNewCode(response, ResponseCode.CHANGED);</span>
+<span class="fc" id="L251">		return responseWithNewCode(response, ResponseCode.CHANGED);</span>
 	}
 
 	/**
@@ -249,7 +259,7 @@ import org.slf4j.LoggerFactory;
 	 * @return response with real code
 	 */
 	public static Response setRealCodeResponse(Response response, ResponseCode realCode) {
-<span class="fc" id="L252">		return responseWithNewCode(response, realCode);</span>
+<span class="fc" id="L262">		return responseWithNewCode(response, realCode);</span>
 	}
 
 	/**
@@ -261,11 +271,11 @@ import org.slf4j.LoggerFactory;
 	 */
 	private static Request requestWithNewCode(Request request, Code code) {
 
-<span class="fc" id="L264">		Request newRequest = new Request(code);</span>
-<span class="fc" id="L265">		copy(newRequest, request);</span>
-<span class="fc" id="L266">		newRequest.setUserContext(request.getUserContext());</span>
+<span class="fc" id="L274">		Request newRequest = new Request(code);</span>
+<span class="fc" id="L275">		copy(newRequest, request);</span>
+<span class="fc" id="L276">		newRequest.setUserContext(request.getUserContext());</span>
 
-<span class="fc" id="L268">		return newRequest;</span>
+<span class="fc" id="L278">		return newRequest;</span>
 	}
 
 	/**
@@ -276,29 +286,29 @@ import org.slf4j.LoggerFactory;
 	 * @return response with new code.
 	 */
 	private static Response responseWithNewCode(Response response, ResponseCode code) {
-<span class="fc" id="L279">		Long rtt = response.getApplicationRttNanos();</span>
+<span class="fc" id="L289">		Long rtt = response.getApplicationRttNanos();</span>
 
-<span class="fc" id="L281">		Response newResponse = new Response(code);</span>
-<span class="fc" id="L282">		copy(newResponse, response);</span>
-<span class="fc bfc" id="L283" title="All 2 branches covered.">		if (rtt != null) {</span>
-<span class="fc" id="L284">			newResponse.setApplicationRttNanos(rtt);</span>
+<span class="fc" id="L291">		Response newResponse = new Response(code);</span>
+<span class="fc" id="L292">		copy(newResponse, response);</span>
+<span class="fc bfc" id="L293" title="All 2 branches covered.">		if (rtt != null) {</span>
+<span class="fc" id="L294">			newResponse.setApplicationRttNanos(rtt);</span>
 		}
 
-<span class="fc" id="L287">		return newResponse;</span>
+<span class="fc" id="L297">		return newResponse;</span>
 	}
 
 	private static void copy(Message newMessage, Message oldMessage) {
-<span class="fc" id="L291">		newMessage.setOptions(oldMessage.getOptions());</span>
-<span class="fc" id="L292">		newMessage.setPayload(oldMessage.getPayload());</span>
-<span class="fc" id="L293">		newMessage.setToken(oldMessage.getToken());</span>
-<span class="fc" id="L294">		newMessage.setDestinationContext(oldMessage.getDestinationContext());</span>
-<span class="fc" id="L295">		newMessage.setSourceContext(oldMessage.getSourceContext());</span>
-<span class="fc" id="L296">		newMessage.addMessageObservers(oldMessage.getMessageObservers());</span>
-<span class="fc" id="L297">		newMessage.setMID(oldMessage.getMID());</span>
-<span class="fc" id="L298">		newMessage.setType(oldMessage.getType());</span>
-<span class="fc" id="L299">		newMessage.setDuplicate(oldMessage.isDuplicate());</span>
-<span class="fc" id="L300">		newMessage.setNanoTimestamp(oldMessage.getNanoTimestamp());</span>
-<span class="fc" id="L301">	}</span>
+<span class="fc" id="L301">		newMessage.setOptions(oldMessage.getOptions());</span>
+<span class="fc" id="L302">		newMessage.setPayload(oldMessage.getPayload());</span>
+<span class="fc" id="L303">		newMessage.setToken(oldMessage.getToken());</span>
+<span class="fc" id="L304">		newMessage.setDestinationContext(oldMessage.getDestinationContext());</span>
+<span class="fc" id="L305">		newMessage.setSourceContext(oldMessage.getSourceContext());</span>
+<span class="fc" id="L306">		newMessage.addMessageObservers(oldMessage.getMessageObservers());</span>
+<span class="fc" id="L307">		newMessage.setMID(oldMessage.getMID());</span>
+<span class="fc" id="L308">		newMessage.setType(oldMessage.getType());</span>
+<span class="fc" id="L309">		newMessage.setDuplicate(oldMessage.isDuplicate());</span>
+<span class="fc" id="L310">		newMessage.setNanoTimestamp(oldMessage.getNanoTimestamp());</span>
+<span class="fc" id="L311">	}</span>
 
 	/**
 	 * Merges two optionSets and returns the merge. Priority is eOptions
@@ -309,14 +319,14 @@ import org.slf4j.LoggerFactory;
 	 */
 	public static OptionSet merge(OptionSet eOptions, OptionSet uOptions) {
 
-<span class="fc" id="L312">		List&lt;Option&gt; e = eOptions.asSortedList();</span>
+<span class="fc" id="L322">		List&lt;Option&gt; e = eOptions.asSortedList();</span>
 
-<span class="fc bfc" id="L314" title="All 2 branches covered.">		for (Option tmp : uOptions.asSortedList()) {</span>
-<span class="pc bpc" id="L315" title="1 of 2 branches missed.">			if (Collections.binarySearch(e, tmp) &lt; 0) {</span>
-<span class="fc" id="L316">				eOptions.addOption(tmp);</span>
+<span class="fc bfc" id="L324" title="All 2 branches covered.">		for (Option tmp : uOptions.asSortedList()) {</span>
+<span class="pc bpc" id="L325" title="1 of 2 branches missed.">			if (Collections.binarySearch(e, tmp) &lt; 0) {</span>
+<span class="fc" id="L326">				eOptions.addOption(tmp);</span>
 			}
-<span class="fc" id="L318">		}</span>
-<span class="fc" id="L319">		return eOptions;</span>
+<span class="fc" id="L328">		}</span>
+<span class="fc" id="L329">		return eOptions;</span>
 	}
 
 	// FIXME: For below use instead OscoreOptionDecoder/Encoder
@@ -328,34 +338,34 @@ import org.slf4j.LoggerFactory;
 	 * @return the RID value
 	 */
 	static byte[] getRid(byte[] oscoreOption) {
-<span class="pc bpc" id="L331" title="1 of 2 branches missed.">		if (oscoreOption.length == 0) {</span>
-<span class="nc" id="L332">			return null;</span>
+<span class="pc bpc" id="L341" title="1 of 2 branches missed.">		if (oscoreOption.length == 0) {</span>
+<span class="nc" id="L342">			return null;</span>
 		}
 
 		// Parse the flag byte
-<span class="fc" id="L336">		byte flagByte = oscoreOption[0];</span>
-<span class="fc" id="L337">		int n = flagByte &amp; 0x07;</span>
-<span class="fc" id="L338">		int k = flagByte &amp; 0x08;</span>
-<span class="fc" id="L339">		int h = flagByte &amp; 0x10;</span>
+<span class="fc" id="L346">		byte flagByte = oscoreOption[0];</span>
+<span class="fc" id="L347">		int n = flagByte &amp; 0x07;</span>
+<span class="fc" id="L348">		int k = flagByte &amp; 0x08;</span>
+<span class="fc" id="L349">		int h = flagByte &amp; 0x10;</span>
 
-<span class="fc" id="L341">		byte[] kid = null;</span>
-<span class="fc" id="L342">		int index = 1;</span>
+<span class="fc" id="L351">		byte[] kid = null;</span>
+<span class="fc" id="L352">		int index = 1;</span>
 
 		// Partial IV
-<span class="fc" id="L345">		index += n;</span>
+<span class="fc" id="L355">		index += n;</span>
 
 		// KID Context
-<span class="fc bfc" id="L348" title="All 2 branches covered.">		if (h != 0) {</span>
-<span class="fc" id="L349">			int s = oscoreOption[index];</span>
-<span class="fc" id="L350">			index += s + 1;</span>
+<span class="fc bfc" id="L358" title="All 2 branches covered.">		if (h != 0) {</span>
+<span class="fc" id="L359">			int s = oscoreOption[index];</span>
+<span class="fc" id="L360">			index += s + 1;</span>
 		}
 
 		// KID
-<span class="pc bpc" id="L354" title="1 of 2 branches missed.">		if (k != 0) {</span>
-<span class="fc" id="L355">			kid = Arrays.copyOfRange(oscoreOption, index, oscoreOption.length);</span>
+<span class="pc bpc" id="L364" title="1 of 2 branches missed.">		if (k != 0) {</span>
+<span class="fc" id="L365">			kid = Arrays.copyOfRange(oscoreOption, index, oscoreOption.length);</span>
 		}
 
-<span class="fc" id="L358">		return kid;</span>
+<span class="fc" id="L368">		return kid;</span>
 	}
 
 	/**
@@ -365,29 +375,29 @@ import org.slf4j.LoggerFactory;
 	 * @return the ID Context value
 	 */
 	static byte[] getIDContext(byte[] oscoreOption) {
-<span class="nc bnc" id="L368" title="All 2 branches missed.">		if (oscoreOption.length == 0) {</span>
-<span class="nc" id="L369">			return null;</span>
+<span class="nc bnc" id="L378" title="All 2 branches missed.">		if (oscoreOption.length == 0) {</span>
+<span class="nc" id="L379">			return null;</span>
 		}
 
 		// Parse the flag byte
-<span class="nc" id="L373">		byte flagByte = oscoreOption[0];</span>
-<span class="nc" id="L374">		int n = flagByte &amp; 0x07;</span>
-<span class="nc" id="L375">		int h = flagByte &amp; 0x10;</span>
+<span class="nc" id="L383">		byte flagByte = oscoreOption[0];</span>
+<span class="nc" id="L384">		int n = flagByte &amp; 0x07;</span>
+<span class="nc" id="L385">		int h = flagByte &amp; 0x10;</span>
 
-<span class="nc" id="L377">		byte[] kidContext = null;</span>
-<span class="nc" id="L378">		int index = 1;</span>
+<span class="nc" id="L387">		byte[] kidContext = null;</span>
+<span class="nc" id="L388">		int index = 1;</span>
 
 		// Partial IV
-<span class="nc" id="L381">		index += n;</span>
+<span class="nc" id="L391">		index += n;</span>
 
 		// KID Context
-<span class="nc bnc" id="L384" title="All 2 branches missed.">		if (h != 0) {</span>
-<span class="nc" id="L385">			int s = oscoreOption[index];</span>
-<span class="nc" id="L386">			kidContext = Arrays.copyOfRange(oscoreOption, index + 1, index + 1 + s);</span>
-<span class="nc" id="L387">			index += s + 1;</span>
+<span class="nc bnc" id="L394" title="All 2 branches missed.">		if (h != 0) {</span>
+<span class="nc" id="L395">			int s = oscoreOption[index];</span>
+<span class="nc" id="L396">			kidContext = Arrays.copyOfRange(oscoreOption, index + 1, index + 1 + s);</span>
+<span class="nc" id="L397">			index += s + 1;</span>
 		}
 
-<span class="nc" id="L390">		return kidContext;</span>
+<span class="nc" id="L400">		return kidContext;</span>
 	}
 
 	/**
@@ -397,29 +407,29 @@ import org.slf4j.LoggerFactory;
 	 * @return the Partial IV value
 	 */
 	static int getPartialIV(byte[] oscoreOption) {
-<span class="pc bpc" id="L400" title="1 of 2 branches missed.">		if (oscoreOption.length == 0) {</span>
-<span class="nc" id="L401">			return -1;</span>
+<span class="pc bpc" id="L410" title="1 of 2 branches missed.">		if (oscoreOption.length == 0) {</span>
+<span class="nc" id="L411">			return -1;</span>
 		}
 
 		// Parse the flag byte
-<span class="fc" id="L405">		byte flagByte = oscoreOption[0];</span>
-<span class="fc" id="L406">		int n = flagByte &amp; 0x07;</span>
+<span class="fc" id="L415">		byte flagByte = oscoreOption[0];</span>
+<span class="fc" id="L416">		int n = flagByte &amp; 0x07;</span>
 
-<span class="fc" id="L408">		byte[] partialIV = null;</span>
-<span class="fc" id="L409">		int index = 1;</span>
+<span class="fc" id="L418">		byte[] partialIV = null;</span>
+<span class="fc" id="L419">		int index = 1;</span>
 
 		// Parsing Partial IV
-<span class="fc bfc" id="L412" title="All 2 branches covered.">		if (n &gt; 0) {</span>
-<span class="fc" id="L413">			partialIV = Arrays.copyOfRange(oscoreOption, index, index + n);</span>
+<span class="fc bfc" id="L422" title="All 2 branches covered.">		if (n &gt; 0) {</span>
+<span class="fc" id="L423">			partialIV = Arrays.copyOfRange(oscoreOption, index, index + n);</span>
 		} else {
-<span class="fc" id="L415">			return -1;</span>
+<span class="fc" id="L425">			return -1;</span>
 		}
 
 		// TODO: Avoid using BigInteger
-<span class="fc" id="L419">		BigInteger partialIVBi = new BigInteger(1, partialIV);</span>
-<span class="fc" id="L420">		int ret = partialIVBi.intValue();</span>
+<span class="fc" id="L429">		BigInteger partialIVBi = new BigInteger(1, partialIV);</span>
+<span class="fc" id="L430">		int ret = partialIVBi.intValue();</span>
 
-<span class="fc" id="L422">		return ret;</span>
+<span class="fc" id="L432">		return ret;</span>
 	}
 
 	/**
@@ -429,18 +439,18 @@ import org.slf4j.LoggerFactory;
 	 * @return if the group mode bit is set
 	 */
 	static boolean getGroupModeBit(byte[] oscoreOption) {
-<span class="fc bfc" id="L432" title="All 2 branches covered.">		if (oscoreOption.length == 0) {</span>
-<span class="fc" id="L433">			return false;</span>
+<span class="fc bfc" id="L442" title="All 2 branches covered.">		if (oscoreOption.length == 0) {</span>
+<span class="fc" id="L443">			return false;</span>
 		}
 
 		// Parse the flag byte
-<span class="fc" id="L437">		byte flagByte = oscoreOption[0];</span>
-<span class="fc" id="L438">		int g = flagByte &amp; 0x20;</span>
+<span class="fc" id="L447">		byte flagByte = oscoreOption[0];</span>
+<span class="fc" id="L448">		int g = flagByte &amp; 0x20;</span>
 
-<span class="fc bfc" id="L440" title="All 2 branches covered.">		if (g != 0) {</span>
-<span class="fc" id="L441">			return true;</span>
+<span class="fc bfc" id="L450" title="All 2 branches covered.">		if (g != 0) {</span>
+<span class="fc" id="L451">			return true;</span>
 		} else {
-<span class="fc" id="L443">			return false;</span>
+<span class="fc" id="L453">			return false;</span>
 		}
 
 	}
