@@ -33,18 +33,13 @@ import com.upokecenter.cbor.CBORObject;
  * Creates and reads the Reply-From option, which a proxy adds to the responses
  * to a group request to tell the client which server each response comes from.
  * <p>
- * The value is a CRI with scheme and authority. Only what a forward proxy for
- * CoAP over UDP needs is supported: the scheme "coap" and an IP address. The
- * port is left out, if it is the default port 5683.
+ * The option is defined in draft-ietf-core-groupcomm-proxy-07. The value is a
+ * CRI (draft-ietf-core-href-30) with scheme and authority. Only what a forward
+ * proxy for CoAP over UDP needs is supported: the scheme "coap" and an IP
+ * address. The port is left out, if it is the default port 5683.
  * <p>
  * Example: {@code coap://192.168.0.44:4683} is encoded as the CBOR array
  * {@code [-1, [h'C0A8002C', 4683]]}.
- * 
- * @see <a href=
- *      "https://datatracker.ietf.org/doc/html/draft-ietf-core-groupcomm-proxy-07#section-3"
- *      target= "_blank">The Reply-From Option</a>
- * @see <a href="https://datatracker.ietf.org/doc/html/draft-ietf-core-href-30"
- *      target= "_blank">Constrained Resource Identifiers (CRI)</a>
  */
 public final class ReplyFromOption {
 

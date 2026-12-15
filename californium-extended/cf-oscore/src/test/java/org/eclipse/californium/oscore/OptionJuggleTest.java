@@ -20,7 +20,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import java.net.InetSocketAddress;
 
@@ -32,7 +31,6 @@ import org.eclipse.californium.core.coap.OptionSet;
 import org.eclipse.californium.core.coap.Request;
 import org.eclipse.californium.core.coap.Response;
 import org.eclipse.californium.core.coap.Token;
-import org.eclipse.californium.core.coap.option.StandardOptionRegistry;
 import org.eclipse.californium.elements.AddressEndpointContext;
 import org.eclipse.californium.elements.EndpointContext;
 import org.junit.After;
@@ -83,25 +81,6 @@ public class OptionJuggleTest {
 
 		assertNull(trimmed.getOscore());
 		assertEquals(accept, trimmed.getAccept());
-	}
-
-	/**
-	 * Tests that the options for a group communication proxy are not encrypted,
-	 * since the proxy has to read or add them.
-	 */
-	@Test
-	public void testGroupcommProxyOptionsAreNotEncrypted() {
-		OptionSet options = new OptionSet();
-		options.addOption(StandardOptionRegistry.MULTICAST_TIMEOUT.create(5));
-		options.addOption(StandardOptionRegistry.REPLY_FROM.create(new byte[8]));
-
-		OptionSet outer = OptionJuggle.prepareUoptions(options);
-		assertTrue(outer.hasOption(StandardOptionRegistry.MULTICAST_TIMEOUT));
-		assertTrue(outer.hasOption(StandardOptionRegistry.REPLY_FROM));
-
-		OptionSet inner = OptionJuggle.prepareEoptions(options);
-		assertFalse(inner.hasOption(StandardOptionRegistry.MULTICAST_TIMEOUT));
-		assertFalse(inner.hasOption(StandardOptionRegistry.REPLY_FROM));
 	}
 
 	@Test

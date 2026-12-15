@@ -149,9 +149,6 @@ public class ProxyCoapClientResource extends ProxyCoapResource {
 	 * @param outgoingRequest request to send to the group
 	 * @param multicastTimeout Multicast-Timeout option of the client's request,
 	 *            or {@code null}, if missing
-	 * @see <a href=
-	 *      "https://datatracker.ietf.org/doc/html/draft-ietf-core-groupcomm-proxy-07#section-5.2.1"
-	 *      target= "_blank">Request Processing at the Proxy</a>
 	 */
 	private void forwardGroupRequest(Exchange exchange, Request outgoingRequest, IntegerOption multicastTimeout) {
 		if (multicastTimeout == null) {
