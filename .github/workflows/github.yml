@@ -36,7 +36,15 @@ jobs:
           java-version: ${{ matrix.java-version }}
           architecture: x64
           distribution: 'zulu'
-          cache: 'maven'
+
+      # If a pom.xml file changed, start from the latest older cache. Then only
+      # the new libraries are downloaded.
+      - name: Cache Maven libraries
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-
 
       - name: Build for Eclipse
         run: |

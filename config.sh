@@ -2,6 +2,9 @@
 
 # Configure and prepare projects for import in Eclipse
 
+# Fail script with error if any command fails
+set -e
+
 cd ace
 mvn -P eclipse eclipse:eclipse
 cd ..
