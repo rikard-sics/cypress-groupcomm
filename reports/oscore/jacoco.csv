@@ -24,7 +24,7 @@ Cf-OSCORE,org.eclipse.californium.cose,Attribute,121,128,17,15,26,30,25,13,11,10
 Cf-OSCORE,org.eclipse.californium.cose,EncryptMessage,372,0,46,0,77,0,33,0,10,0
 Cf-OSCORE,org.eclipse.californium.cose,Recipient,1745,0,195,0,322,0,130,0,21,0
 Cf-OSCORE,org.eclipse.californium.cose,CoseException,4,5,0,0,2,2,1,1,1,1
-Cf-OSCORE,org.eclipse.californium.cose,OneKey,828,829,136,64,178,196,106,29,10,18
+Cf-OSCORE,org.eclipse.californium.cose,OneKey,845,812,137,63,181,193,106,29,10,18
 Cf-OSCORE,org.eclipse.californium.cose,SignCommon,85,254,7,23,20,80,10,15,3,4
 Cf-OSCORE,org.eclipse.californium.cose,MessageTag,27,89,4,0,3,11,3,2,1,2
 Cf-OSCORE,org.eclipse.californium.cose,Encrypt0Message,143,28,20,0,30,11,12,4,2,4
@@ -40,8 +40,8 @@ Cf-OSCORE,org.eclipse.californium.oscore,RequestDecryptor,42,162,2,12,12,42,3,7,
 Cf-OSCORE,org.eclipse.californium.oscore,ObjectSecurityContextLayer.1.new Runnable() {...},0,24,0,0,0,4,0,2,0,2
 Cf-OSCORE,org.eclipse.californium.oscore,HashMapCtxDB,170,356,20,40,41,96,16,31,1,16
 Cf-OSCORE,org.eclipse.californium.oscore,ContextRederivation,96,495,19,33,40,142,18,25,1,12
-Cf-OSCORE,org.eclipse.californium.oscore,InstallCryptoProviders,68,0,0,0,18,0,6,0,6,0
 Cf-OSCORE,org.eclipse.californium.oscore,ObjectSecurityLayer,111,538,34,66,34,134,34,35,2,17
+Cf-OSCORE,org.eclipse.californium.oscore,InstallCryptoProviders,68,0,0,0,18,0,6,0,6,0
 Cf-OSCORE,org.eclipse.californium.oscore,ObjectSecurityContextLayer.new MessageObserverAdapter() {...},39,37,2,2,15,7,8,2,6,2
 Cf-OSCORE,org.eclipse.californium.oscore,OSCoreEndpointContextInfo.OSCoreEndpointContextOperator,0,11,0,0,0,4,0,2,0,2
 Cf-OSCORE,org.eclipse.californium.oscore,ObjectSecurityContextLayer.new Runnable() {...},0,20,0,0,0,3,0,2,0,2
@@ -51,8 +51,8 @@ Cf-OSCORE,org.eclipse.californium.oscore,OSCoreCoapStackFactory,24,42,2,6,3,12,2
 Cf-OSCORE,org.eclipse.californium.oscore,OSCoreCtx,304,901,32,67,75,231,30,84,6,58
 Cf-OSCORE,org.eclipse.californium.oscore,ResponseEncryptor,30,126,7,19,5,33,8,8,1,2
 Cf-OSCORE,org.eclipse.californium.oscore,ObjectSecurityLayer.new MessageObserverAdapter() {...},0,22,0,0,0,3,0,2,0,2
-Cf-OSCORE,org.eclipse.californium.oscore,ObjectSecurityLayer.new MessageObserverAdapter() {...},0,67,1,7,0,11,1,5,0,2
 Cf-OSCORE,org.eclipse.californium.oscore,OSCoreEndpointContextInfo,3,92,0,2,1,22,1,7,1,6
+Cf-OSCORE,org.eclipse.californium.oscore,ObjectSecurityLayer.new MessageObserverAdapter() {...},0,67,1,7,0,11,1,5,0,2
 Cf-OSCORE,org.eclipse.californium.oscore,ObjectSecurityContextLayer,87,256,18,26,30,64,15,14,0,7
 Cf-OSCORE,org.eclipse.californium.oscore,ResponseDecryptor,35,190,5,21,8,50,6,10,1,2
 Cf-OSCORE,org.eclipse.californium.oscore,OSCoreResource,16,31,3,3,5,11,4,2,1,2
@@ -61,8 +61,8 @@ Cf-OSCORE,org.eclipse.californium.oscore,RequestEncryptor,26,97,4,12,5,23,5,6,1,
 Cf-OSCORE,org.eclipse.californium.oscore,CoapOSExceptionHandler,59,58,9,5,17,17,8,3,2,2
 Cf-OSCORE,org.eclipse.californium.oscore,OscoreOptionEncoder,21,155,2,22,10,50,6,18,4,8
 Cf-OSCORE,org.eclipse.californium.oscore,ByteId,9,4,0,0,1,2,1,1,1,1
-Cf-OSCORE,org.eclipse.californium.oscore,OSSerializer,29,493,9,53,8,119,10,30,1,8
 Cf-OSCORE,org.eclipse.californium.oscore,OSCoreTcpStack,53,0,0,0,4,0,1,0,1,0
+Cf-OSCORE,org.eclipse.californium.oscore,OSSerializer,29,493,9,53,8,119,10,30,1,8
 Cf-OSCORE,org.eclipse.californium.oscore,OSCoreUdpStack,0,54,0,0,0,5,0,1,0,1
 Cf-OSCORE,org.eclipse.californium.oscore,Encryptor,54,912,11,81,18,179,12,46,2,10
 Cf-OSCORE,org.eclipse.californium.oscore,OptionJuggle,126,532,24,45,30,140,21,32,2,16
