@@ -189,6 +189,7 @@ public class OscoreAsRsClient {
 		String networkInterface = null;
 		String ipAddress = null;
 		int delay = 0;
+		int checkInterval = 0;
 		for (int i = 0; i < args.length; i++) {
 			if (args[i].equals("-name")) {
 				memberName = args[i + 1];
@@ -200,6 +201,9 @@ public class OscoreAsRsClient {
 			} else if (args[i].equals("-as")) {
 				AS_HOST = new URI(args[i + 1]).getHost();
 				AS_PORT = new URI(args[i + 1]).getPort();
+				i++;
+			} else if (args[i].toLowerCase().endsWith("-check")) {
+				checkInterval = Integer.parseInt(args[i + 1]);
 				i++;
 			} else if (args[i].toLowerCase().endsWith("-delay")) {
 				delay = Integer.parseInt(args[i + 1]);
@@ -293,46 +297,12 @@ public class OscoreAsRsClient {
 		// Get byte array of this member's CCS
 		byte[] memberCcs = KeyStorage.memberCcs.get(memberName);
 
-		// Request a Token from the AS, post it to the GM and join the group.
-		// If the joining fails, start over with a new Token after a while.
-		// This covers e.g. that the group does not exist yet at the GM.
-		GroupCtx derivedCtx = null;
-		boolean firstAttempt = true;
-		while (derivedCtx == null) {
-			if (firstAttempt) {
-				printPause(memberName, "Will now request Token from AS");
-			} else {
-				System.err.println("Failed to join the group, retrying in " + JOIN_RETRY_SECONDS + " seconds...");
-				try {
-					Thread.sleep(JOIN_RETRY_SECONDS * 1000);
-				} catch (InterruptedException e) {
-					System.err.println("Failed to sleep before retrying to join");
-					e.printStackTrace();
-				}
-			}
+		GroupCtx derivedCtx = joinGroup(memberName, group, keyToAS, cKeyPair, memberCcs);
 
-			// Request Token from AS
-			Response responseFromAS = requestTokenUntilReceived(memberName, group, keyToAS);
-
-			if (firstAttempt) {
-				printPause(memberName, "Will now post Token to Group Manager and perform group joining");
-			}
-			firstAttempt = false;
-
-			// Wait for Group Manager to become available
-			Tools.waitForGm(GM_HOST, GM_PORT);
-			System.out.println("Proceeding to post Token to GM.");
-
-			// Post Token to GM and perform Group joining
-			try {
-				derivedCtx = testSuccessGroupOSCOREMultipleRoles(memberName, group, GM_HOST, GM_PORT, db, cKeyPair,
-						responseFromAS, memberCcs);
-			} catch (Exception | AssertionError e1) {
-				System.err.println("Failed Token post and Joining");
-				e1.printStackTrace();
-			} finally {
-				releaseClients();
-			}
+		// Check regularly that the GM still knows this member, and join the
+		// group again if not
+		if (checkInterval > 0) {
+			startRegularCheck(checkInterval, memberName, group, keyToAS, cKeyPair, memberCcs);
 		}
 
 		// Now start the Group OSCORE Client or Server application with the
@@ -384,6 +354,137 @@ public class OscoreAsRsClient {
 			client.shutdown();
 		}
 		joinClients.clear();
+	}
+
+	/**
+	 * Request a Token from the AS, post it to the GM and join the group. This is
+	 * repeated until it succeeds.
+	 * 
+	 * @param memberName name of client/server peer
+	 * @param group the group to join
+	 * @param keyToAS key shared with the AS
+	 * @param cKeyPair key pair of this peer
+	 * @param memberCcs authentication credential of this peer
+	 * @return the derived Group OSCORE context
+	 */
+	private static GroupCtx joinGroup(String memberName, String group, byte[] keyToAS, OneKey cKeyPair,
+			byte[] memberCcs) {
+		// Request a Token from the AS, post it to the GM and join the group.
+		// If the joining fails, start over with a new Token after a while.
+		// This covers e.g. that the group does not exist yet at the GM.
+		GroupCtx derivedCtx = null;
+		boolean firstAttempt = true;
+		while (derivedCtx == null) {
+			if (firstAttempt) {
+				printPause(memberName, "Will now request Token from AS");
+			} else {
+				System.err.println("Failed to join the group, retrying in " + JOIN_RETRY_SECONDS + " seconds...");
+				try {
+					Thread.sleep(JOIN_RETRY_SECONDS * 1000);
+				} catch (InterruptedException e) {
+					System.err.println("Failed to sleep before retrying to join");
+					e.printStackTrace();
+				}
+			}
+
+			// Request Token from AS
+			Response responseFromAS = requestTokenUntilReceived(memberName, group, keyToAS);
+
+			if (firstAttempt) {
+				printPause(memberName, "Will now post Token to Group Manager and perform group joining");
+			}
+			firstAttempt = false;
+
+			// Wait for Group Manager to become available
+			Tools.waitForGm(GM_HOST, GM_PORT);
+			System.out.println("Proceeding to post Token to GM.");
+
+			// Post Token to GM and perform Group joining
+			try {
+				derivedCtx = testSuccessGroupOSCOREMultipleRoles(memberName, group, GM_HOST, GM_PORT, db, cKeyPair,
+						responseFromAS, memberCcs);
+			} catch (Exception | AssertionError e1) {
+				System.err.println("Failed Token post and Joining");
+				e1.printStackTrace();
+			} finally {
+				releaseClients();
+			}
+		}
+
+		return derivedCtx;
+	}
+
+	/**
+	 * Check at a regular interval that the GM still knows this member. If not,
+	 * for instance after a restart of the GM, join the group again and start
+	 * using the new keys. If the GM does not answer, the current keys are kept.
+	 * 
+	 * @param checkInterval the interval in seconds
+	 * @param memberName name of client/server peer
+	 * @param group the group this peer is a member of
+	 * @param keyToAS key shared with the AS
+	 * @param cKeyPair key pair of this peer
+	 * @param memberCcs authentication credential of this peer
+	 */
+	private static void startRegularCheck(int checkInterval, String memberName, String group, byte[] keyToAS,
+			OneKey cKeyPair, byte[] memberCcs) {
+		Thread checker = new Thread(() -> {
+			while (true) {
+				try {
+					Thread.sleep(checkInterval * 1000L);
+					if (!unknownToGm(group)) {
+						continue;
+					}
+					System.out.println("The GM does not know this member anymore. Joining the group again.");
+					// No pausing from here on
+					pause = false;
+					GroupCtx newCtx = joinGroup(memberName, group, keyToAS, cKeyPair, memberCcs);
+					if (memberName.startsWith("Client")) {
+						if (yggio) {
+							YggioGroupOscoreClient.updateContext(newCtx);
+						} else {
+							GroupOscoreClient.updateContext(newCtx);
+						}
+					} else {
+						if (yggio) {
+							YggioGroupOscoreServer.updateContext(newCtx);
+						} else {
+							GroupOscoreServer.updateContext(newCtx);
+						}
+					}
+					System.out.println("Now using the new keys of the group.");
+				} catch (Exception e) {
+					System.err.println("Regular check at the GM failed");
+					e.printStackTrace();
+				}
+			}
+		});
+		checker.setDaemon(true);
+		checker.start();
+	}
+
+	/**
+	 * Check if the GM no longer knows this member, by requesting the version
+	 * of the keying material of the group.
+	 * 
+	 * @param group the group this peer is a member of
+	 * @return true if the GM answers with an error. False if it answers
+	 *         successfully, or does not answer at all.
+	 */
+	private static boolean unknownToGm(String group) {
+		try {
+			CoapClient c = getClient(new InetSocketAddress("coap://" + GM_HOST + ":" + GM_PORT + "/"
+					+ rootGroupMembershipResource + "/" + group + "/num", GM_PORT), db);
+			c.setTimeout(10 * 1000L);
+			Request gmReq = new Request(Code.GET, Type.CON);
+			gmReq.getOptions().setOscore(new byte[0]);
+			CoapResponse response = c.advanced(gmReq);
+			return response != null && !response.isSuccess();
+		} catch (Exception e) {
+			return false;
+		} finally {
+			releaseClients();
+		}
 	}
 
 	/**
@@ -1239,7 +1340,7 @@ public class OscoreAsRsClient {
 	 * Print help message with valid command line arguments
 	 */
 	private static void printHelp() {
-		System.out.println("Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -pause true|false ] [ -yggio true|false ] [ -interface Name ] [ -ip Address ] [ -help ]");
+		System.out.println("Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -check Seconds ] [ -pause true|false ] [ -yggio true|false ] [ -interface Name ] [ -ip Address ] [ -help ]");
 
 		System.out.println("Options:");
 
@@ -1254,6 +1355,9 @@ public class OscoreAsRsClient {
 
 		System.out.print("-delay");
 		System.out.println("\t Delay in seconds before starting");
+
+		System.out.print("-check");
+		System.out.println("\t Check at this interval in seconds that the Group Manager still knows this peer, and join the group again if not [Default: 0, no checking]");
 
 		System.out.print("-pause");
 		System.out.println("\t Enable pausing during execution (for demo) [Default: true]");

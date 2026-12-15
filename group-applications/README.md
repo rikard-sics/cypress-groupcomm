@@ -27,11 +27,12 @@ OscoreAsRsClient -name Client2
 
 **Full list of command line parameters:**  
 The following is the full list of command line parameters supported by the OscoreAsRsClient application:  
-*Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -pause true|false ] [ -yggio true|false ] [ -interface Name ] [ -ip Address ] [ -help ]*
+*Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -check Seconds ] [ -pause true|false ] [ -yggio true|false ] [ -interface Name ] [ -ip Address ] [ -help ]*
 - *-name*: Name/Role of this peer
 - *-gm*: Group Manager base URI
 - *-as*: Authorization Server base URI
 - *-delay*: - Delay in seconds before starting
+- *-check*: - Interval in seconds for checking that the Group Manager still knows this peer, see below (default: 0, no checking)
 - *-pause*: - Enable pausing during execution, for demonstrations (default: true)
 - *-yggio*: - Run in Yggio mode, see below (default: false)
 - *-interface*: - Name of the network interface to use for multicast listening (default: picked automatically). Used by the servers in Yggio mode.
@@ -42,6 +43,9 @@ If the Group Manager or Authorization Server are running on a different host, th
 
 The OscoreAdminClient supports the *-check* parameter, with an interval in seconds. With it, the admin client keeps running after it has created the groups. It then checks at that interval that the groups exist at the Group Manager, and creates them again if they do not, for instance after a restart of the Group Manager. Without it, the admin client creates the groups once and ends.  
 Example: OscoreAdminClient -check 60  
+
+The OscoreAsRsClient also supports the *-check* parameter. With it, a group member checks at that interval that the Group Manager still knows it. If not, for instance after a restart of the Group Manager, the member joins its group again and starts using the new keys, without having to be restarted. While the Group Manager does not answer, the member keeps using its current keys. This should be used together with *-check* on the OscoreAdminClient, which creates the groups again.  
+Example: OscoreAsRsClient -name Server1 -check 60  
 
 Furthermore, the OscoreAsServer supports the *-db* parameter to indicate a connection string for the database.  
 Example: "mysql://root:password@localhost:3306"  

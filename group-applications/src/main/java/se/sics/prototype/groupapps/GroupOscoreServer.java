@@ -45,6 +45,7 @@ import org.eclipse.californium.elements.config.Configuration;
 import org.eclipse.californium.elements.util.NetworkInterfacesUtil;
 import org.eclipse.californium.elements.util.StringUtil;
 import org.eclipse.californium.oscore.HashMapCtxDB;
+import org.eclipse.californium.oscore.OSException;
 import org.eclipse.californium.oscore.InstallCryptoProviders;
 import org.eclipse.californium.oscore.OSCoreCoapStackFactory;
 import org.eclipse.californium.oscore.Utility;
@@ -118,6 +119,18 @@ public class GroupOscoreServer {
 
 	// Python executable
 	static String pythonCmd = "python3";
+
+	/**
+	 * Start using a new Group OSCORE context, after having joined the group
+	 * again. The previous context and its keys are deleted.
+	 * 
+	 * @param newCtx the new Group OSCORE context
+	 * @throws OSException on failure to add the context
+	 */
+	public static void updateContext(GroupCtx newCtx) throws OSException {
+		db.purge();
+		db.addContext(uriLocal, newCtx);
+	}
 
 	/**
 	 * Initialize and start Group OSCORE server.
