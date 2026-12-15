@@ -24,9 +24,6 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
@@ -56,6 +53,8 @@ import org.eclipse.paho.mqttv5.common.MqttMessage;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+
+import se.sics.prototype.support.Tools;
 
 /**
  * Group OSCORE client application. Publishes responses from the servers to
@@ -414,7 +413,7 @@ public class YggioGroupOscoreClient {
 
 		MqttConnectionOptions options = new MqttConnectionOptions();
 		options.setUserName("cypress-rise-basic");
-		String password = readPassword("mqttpw.txt");
+		String password = Tools.readPassword("mqttpw.txt");
 		options.setPassword(password.getBytes(StandardCharsets.UTF_8));
 
 		options.setAutomaticReconnect(true); // auto reconnect
@@ -441,30 +440,6 @@ public class YggioGroupOscoreClient {
 		System.out.println("MQTT connected with clientId: " + clientId);
 
 		return client;
-	}
-
-	/**
-	 * Read the MQTT password from a file
-	 * 
-	 * @param pathStr path to the file
-	 * @return the password
-	 * @throws IOException on failure
-	 */
-	private static String readPassword(String pathStr) throws IOException {
-		Path path = Paths.get(pathStr);
-
-		// Check if file exists
-		if (!Files.exists(path)) {
-			System.err.println("========================================");
-			System.err.println(" ERROR: Password file not found!");
-			System.err.println(" Expected file: " + path.toAbsolutePath());
-			System.err.println(" Working dir : " + System.getProperty("user.dir"));
-			System.err.println("========================================");
-			throw new IOException("Missing password file: " + pathStr);
-		}
-
-		byte[] bytes = Files.readAllBytes(path);
-		return new String(bytes, StandardCharsets.UTF_8).trim();
 	}
 
 }

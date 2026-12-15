@@ -5,6 +5,7 @@
 # OscoreRsServer: Group Manager
 # OscoreAsRsClient: Group OSCORE Server/Client which will join the group(s)
 # OscoreAdminClient: Administrator Client which will create and configure group(s)
+# GroupcommProxy: Proxy which forwards requests from Client2 to its group
 
 # Fail script with error if any command fails
 set -e
@@ -18,7 +19,8 @@ FILE1=californium-extended/cf-oscore/target/cf-oscore-4.0.0-SNAPSHOT.jar
 FILE2=californium-extended/californium-core/target/californium-core-4.0.0-SNAPSHOT.jar
 FILE3=californium-extended/scandium-core/target/scandium-4.0.0-SNAPSHOT.jar
 FILE4=californium-extended/element-connector/target/element-connector-4.0.0-SNAPSHOT.jar
-if [[ -f "$FILE1" ]] && [[ -f "$FILE2" ]] && [[ -f "$FILE3" ]] && [[ -f "$FILE4" ]]; then
+FILE5=californium-extended/californium-proxy2/target/californium-proxy2-4.0.0-SNAPSHOT.jar
+if [[ -f "$FILE1" ]] && [[ -f "$FILE2" ]] && [[ -f "$FILE3" ]] && [[ -f "$FILE4" ]] && [[ -f "$FILE5" ]]; then
     echo "Dependencies from Californium exist."
 else 
     echo "Dependencies from Californium missing. Building Californium..."
@@ -97,6 +99,13 @@ mvn install:install-file -Dfile=californium-extended/element-connector/target/el
                          -Dpackaging=jar \
                          -DlocalRepositoryPath=group-applications/local-maven-repo
 
+mvn install:install-file -Dfile=californium-extended/californium-proxy2/target/californium-proxy2-4.0.0-SNAPSHOT.jar \
+                         -DgroupId=org.eclipse.californium \
+                         -DartifactId=californium-proxy2 \
+                         -Dversion=4.0.0-SNAPSHOT \
+                         -Dpackaging=jar \
+                         -DlocalRepositoryPath=group-applications/local-maven-repo
+
 mvn install:install-file -Dfile=ace/target/ace-0.0.1-SNAPSHOT.jar \
                          -DgroupId=se.sics \
                          -DartifactId=ace \
@@ -117,6 +126,8 @@ mvn clean package -Dfully.qualified.main.class="se.sics.prototype.apps.OscoreAsR
 mv target/OscoreAsRsClient.jar .
 mvn clean package -Dfully.qualified.main.class="se.sics.prototype.apps.OscoreAdminClient" -DjarName="OscoreAdminClient"
 mv target/OscoreAdminClient.jar .
+mvn clean package -Dfully.qualified.main.class="se.sics.prototype.apps.GroupcommProxy" -DjarName="GroupcommProxy"
+mv target/GroupcommProxy.jar .
 
 # Run Group Apps JUnit tests
 # https://stackoverflow.com/questions/65092032/maven-build-failed-but-exit-code-is-still-0

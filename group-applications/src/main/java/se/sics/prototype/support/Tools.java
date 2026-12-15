@@ -35,6 +35,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.Socket;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Properties;
 
@@ -474,6 +478,30 @@ public class Tools {
 		}
 		System.out.println("MySQL database is available.");
 		return true;
+	}
+
+	/**
+	 * Read a password or key from a file
+	 * 
+	 * @param pathStr path to the file
+	 * @return the password
+	 * @throws IOException on failure
+	 */
+	public static String readPassword(String pathStr) throws IOException {
+		Path path = Paths.get(pathStr);
+
+		// Check if file exists
+		if (!Files.exists(path)) {
+			System.err.println("========================================");
+			System.err.println(" ERROR: Password file not found!");
+			System.err.println(" Expected file: " + path.toAbsolutePath());
+			System.err.println(" Working dir : " + System.getProperty("user.dir"));
+			System.err.println("========================================");
+			throw new IOException("Missing password file: " + pathStr);
+		}
+
+		byte[] bytes = Files.readAllBytes(path);
+		return new String(bytes, StandardCharsets.UTF_8).trim();
 	}
 
 	/**
