@@ -30,6 +30,7 @@ import org.eclipse.californium.core.Utils;
 import org.eclipse.californium.core.config.CoapConfig;
 import org.eclipse.californium.cose.AlgorithmID;
 import org.eclipse.californium.core.coap.Request;
+import org.eclipse.californium.core.coap.option.StandardOptionRegistry;
 import org.eclipse.californium.elements.config.TcpConfig;
 import org.eclipse.californium.elements.config.UdpConfig;
 import org.eclipse.californium.elements.exception.ConnectorException;
@@ -144,9 +145,16 @@ public class ExampleProxy2CoapClient {
 	/* --- OSCORE Security Context information --- */
 
 	/**
-	 * Time to wait for replies to the multicast request
+	 * Time in seconds during which the proxy returns responses to the multicast
+	 * request. The servers delay their responses by up to 5 seconds.
 	 */
-	private static final int HANDLER_TIMEOUT = 5000;
+	private static final int MULTICAST_TIMEOUT = 6;
+
+	/**
+	 * Time to wait for replies to the multicast request. Must be longer than
+	 * the time given to the proxy.
+	 */
+	private static final int HANDLER_TIMEOUT = 8000;
 
 	static {
 		CoapConfig.register();
@@ -424,6 +432,7 @@ public class ExampleProxy2CoapClient {
 		request.setURI(proxyUri.toString());
 		request.getOptions().setProxyUri(serverResourceUri);
 		request.getOptions().setObserve(0);
+		request.getOptions().addOption(StandardOptionRegistry.MULTICAST_TIMEOUT.create(MULTICAST_TIMEOUT));
 		if (USE_GROUP_OSCORE) {
 			request.getOptions().setOscore(Bytes.EMPTY);
 		}

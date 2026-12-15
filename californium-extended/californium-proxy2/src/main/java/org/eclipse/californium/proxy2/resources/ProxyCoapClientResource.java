@@ -16,28 +16,22 @@
 
 package org.eclipse.californium.proxy2.resources;
 
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
-import java.net.URISyntaxException;
-import java.net.UnknownHostException;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import org.eclipse.californium.core.coap.CoAP.ResponseCode;
 import org.eclipse.californium.core.coap.MediaTypeRegistry;
 import org.eclipse.californium.core.coap.CoAP.Type;
-import org.eclipse.californium.core.CoapClient;
-import org.eclipse.californium.core.CoapHandler;
-import org.eclipse.californium.core.CoapResponse;
-import org.eclipse.californium.core.Utils;
 import org.eclipse.californium.core.coap.MessageObserverAdapter;
 import org.eclipse.californium.core.coap.Request;
 import org.eclipse.californium.core.coap.Response;
+import org.eclipse.californium.core.coap.option.IntegerOption;
+import org.eclipse.californium.core.coap.option.StandardOptionRegistry;
 import org.eclipse.californium.core.network.Exchange;
 import org.eclipse.californium.proxy2.ClientEndpoints;
 import org.eclipse.californium.proxy2.Coap2CoapTranslator;
@@ -53,13 +47,6 @@ import org.slf4j.LoggerFactory;
 public class ProxyCoapClientResource extends ProxyCoapResource {
 
 	static final Logger LOGGER = LoggerFactory.getLogger(ProxyCoapClientResource.class);
-
-	/**
-	 * Time to wait for replies to the multicast request
-	 * 
-	 * RH: FIXME: Take from new option
-	 */
-	private static final int HANDLER_TIMEOUT = 1000;
 
 	/**
 	 * Maps scheme to client endpoints.
@@ -106,6 +93,16 @@ public class ProxyCoapClientResource extends ProxyCoapResource {
 				exchange.sendResponse(new Response(ResponseCode.INTERNAL_SERVER_ERROR));
 				throw new NullPointerException("Destination is null");
 			}
+			// The Multicast-Timeout option is meant for the proxy only
+			IntegerOption multicastTimeout = outgoingRequest.getOptions()
+					.getOtherOption(StandardOptionRegistry.MULTICAST_TIMEOUT);
+			if (multicastTimeout != null) {
+				outgoingRequest.getOptions().clearOtherOption(multicastTimeout);
+			}
+			if (outgoingRequest.isMulticast()) {
+				forwardGroupRequest(exchange, outgoingRequest, multicastTimeout);
+				return;
+			}
 			CacheKey cacheKey = null;
 			CacheResource cache = getCache();
 			if (cache != null) {
@@ -128,45 +125,9 @@ public class ProxyCoapClientResource extends ProxyCoapResource {
 
 			outgoingRequest
 					.addMessageObserver(
-							new ProxySendResponseMessageObserver(translator, exchange, cacheKey, cache, this));
-
-			/* --- RH: Handle multicast requests --- */
-
-			// If destination is multicast use NON
-			InetAddress add = null;
-			try {
-				add = InetAddress.getByName(destination.getHost());
-			} catch (UnknownHostException e) {
-				System.err.println("Failed to parse request URI into an InetAddress: " + e);
-				e.printStackTrace();
-			}
-			if (add.isMulticastAddress()) {
-
-				// Set exchange to not close after first response
-				exchange.setMultiResponse(true);
-
-				outgoingRequest.setType(Type.NON);
-
-				// Send using multicast handler
-				CoapClient client = new CoapClient();
-				// client.setEndpoint(endpoint); // Needed?
-				client.setURI(destination.toString());
-
-				handler.clearResponses();
-				client.advanced(handler, outgoingRequest);
-				// RH: Needed to use the handler at all? Since it seems to
-				// handle responses coming in individually in onResponse
-				while (handler.waitOn(HANDLER_TIMEOUT)) {
-					// Wait for responses
-				}
-			}
-
-			/* --- End Handle multicast requests --- */
-
-			if (!add.isMulticastAddress()) {
-				ClientEndpoints endpoints = mapSchemeToEndpoints.get(outgoingRequest.getScheme());
-				endpoints.sendRequest(outgoingRequest);
-			}
+							new ProxySendResponseMessageObserver(translator, exchange, cacheKey, cache, this, null));
+			ClientEndpoints endpoints = mapSchemeToEndpoints.get(outgoingRequest.getScheme());
+			endpoints.sendRequest(outgoingRequest);
 		} catch (TranslationException e) {
 			LOGGER.debug("Proxy-uri option malformed: {}", e.getMessage());
 			Response response = new Response(Coap2CoapTranslator.STATUS_FIELD_MALFORMED);
@@ -176,6 +137,44 @@ public class ProxyCoapClientResource extends ProxyCoapResource {
 			LOGGER.warn("Failed to execute request: {}", e.getMessage(), e);
 			exchange.sendResponse(new Response(ResponseCode.INTERNAL_SERVER_ERROR));
 		}
+	}
+
+	/**
+	 * Forward a request to a group of servers using multicast. The response of
+	 * each server is sent back to the client, until the time in the
+	 * Multicast-Timeout option is over. The cache is not used, since it holds a
+	 * single response for each request.
+	 * 
+	 * @param exchange exchange with the client
+	 * @param outgoingRequest request to send to the group
+	 * @param multicastTimeout Multicast-Timeout option of the client's request,
+	 *            or {@code null}, if missing
+	 * @see <a href=
+	 *      "https://datatracker.ietf.org/doc/html/draft-ietf-core-groupcomm-proxy-07#section-5.2.1"
+	 *      target= "_blank">Request Processing at the Proxy</a>
+	 */
+	private void forwardGroupRequest(Exchange exchange, Request outgoingRequest, IntegerOption multicastTimeout) {
+		if (multicastTimeout == null) {
+			LOGGER.debug("Multicast-Timeout option missing in group request");
+			Response response = new Response(ResponseCode.BAD_REQUEST);
+			response.getOptions().addOption(StandardOptionRegistry.MULTICAST_TIMEOUT.create(0));
+			response.setPayload("Please use Multicast-Timeout");
+			exchange.sendResponse(response);
+			return;
+		}
+
+		// Set exchange to not close after first response
+		exchange.setMultiResponse(true);
+		// The servers may delay their responses, so acknowledge the request now
+		exchange.sendAccept();
+
+		outgoingRequest.setType(Type.NON);
+		outgoingRequest.addMessageObserver(
+				new ProxySendResponseMessageObserver(translator, exchange, null, null, this, multicastTimeout));
+		LOGGER.debug("Sending proxied CoAP group request to {}", outgoingRequest.getDestinationContext());
+		// Use the default endpoint, since a pool takes back its endpoints after
+		// the first response
+		outgoingRequest.send();
 	}
 
 	@Override
@@ -195,18 +194,44 @@ public class ProxyCoapClientResource extends ProxyCoapResource {
 		private final CacheKey cacheKey;
 		private final CacheResource cache;
 		private final ProxyCoapResource baseResource;
+		/**
+		 * Multicast-Timeout option of a group request. {@code null} for other
+		 * requests.
+		 */
+		private final IntegerOption multicastTimeout;
+		private final long startNanos = System.nanoTime();
 
 		private ProxySendResponseMessageObserver(Coap2CoapTranslator translator, Exchange incomingExchange,
-				CacheKey cacheKey, CacheResource cache, ProxyCoapResource baseResource) {
+				CacheKey cacheKey, CacheResource cache, ProxyCoapResource baseResource,
+				IntegerOption multicastTimeout) {
 			this.translator = translator;
 			this.incomingExchange = incomingExchange;
 			this.cacheKey = cacheKey;
 			this.cache = cache;
 			this.baseResource = baseResource;
+			this.multicastTimeout = multicastTimeout;
+		}
+
+		/**
+		 * Check, if the client still accepts responses.
+		 * 
+		 * @return {@code false}, if the time in the Multicast-Timeout option of
+		 *         a group request is over, {@code true}, otherwise
+		 */
+		private boolean isClientWaiting() {
+			if (multicastTimeout == null) {
+				return true;
+			}
+			long elapsedNanos = System.nanoTime() - startNanos;
+			return elapsedNanos < TimeUnit.SECONDS.toNanos(multicastTimeout.getLongValue());
 		}
 
 		@Override
 		public void onResponse(Response incomingResponse) {
+			if (!isClientWaiting()) {
+				ProxyCoapClientResource.LOGGER.debug("Ignoring late response {}", incomingResponse);
+				return;
+			}
 			// Get the address first, a too large response is replaced below
 			InetSocketAddress server = incomingResponse.getSourceContext().getPeerAddress();
 			int size = incomingResponse.getPayloadSize();
@@ -221,32 +246,14 @@ public class ProxyCoapClientResource extends ProxyCoapResource {
 			}
 			ProxyCoapClientResource.LOGGER.debug("ProxyCoapClientResource received {}", incomingResponse);
 
-			// Retrieve information about original request
-			// Meaning the Proxy-Uri, or Uri-Host (when Proxy-Scheme is used)
-			boolean originalReqEndDstMcast = false;
-			if (cacheKey != null) {
-				String originalReqDstHost = cacheKey.getUri().getHost();
-
-				try {
-					InetAddress originalReqDstIp = InetAddress.getByName(originalReqDstHost);
-					if (originalReqDstIp.isMulticastAddress()) {
-						originalReqEndDstMcast = true;
-					}
-				} catch (UnknownHostException e) {
-					System.err.println("Failed to convert original request end destination to IP");
-					e.printStackTrace();
-				}
-			}
-
-			// Tell the client which server the response comes from
-			// https://datatracker.ietf.org/doc/html/draft-ietf-core-groupcomm-proxy-07#section-3
-			if (originalReqEndDstMcast) {
-				incomingResponse.getOptions().addOption(ReplyFromOption.create(server));
-			}
-
-			// Build outgoing response with option
 			Response outgoingResponse = translator.getResponse(incomingResponse);
-
+			if (multicastTimeout != null) {
+				// Tell the client which server the response comes from
+				// https://datatracker.ietf.org/doc/html/draft-ietf-core-groupcomm-proxy-07#section-3
+				outgoingResponse.getOptions().addOption(ReplyFromOption.create(server));
+				// Retransmission supports only one response for each request
+				outgoingResponse.setType(Type.NON);
+			}
 			incomingExchange.sendResponse(outgoingResponse);
 		}
 
@@ -275,62 +282,9 @@ public class ProxyCoapClientResource extends ProxyCoapResource {
 		}
 
 		private void fail(ResponseCode response) {
-			incomingExchange.sendResponse(new Response(response));
-		}
-	}
-
-	/*** RH: Multicast handler for sending multicast requests ***/
-
-	private static final MultiCoapHandler handler = new MultiCoapHandler();
-
-	private static class MultiCoapHandler implements CoapHandler {
-
-		List<CoapResponse> responses = new ArrayList<CoapResponse>();
-
-		private boolean on;
-
-		// Untested
-		public List<CoapResponse> getResponses() {
-			List<CoapResponse> returnList = new ArrayList<CoapResponse>(responses);
-			responses.clear();
-			return returnList;
-		}
-
-		public void clearResponses() {
-			responses.clear();
-		}
-
-		public synchronized boolean waitOn(long timeout) {
-			on = false;
-			try {
-				wait(timeout);
-			} catch (InterruptedException e) {
+			if (isClientWaiting()) {
+				incomingExchange.sendResponse(new Response(response));
 			}
-			return on;
-		}
-
-		private synchronized void on() {
-			on = true;
-			notifyAll();
-		}
-
-		/**
-		 * Handle and parse incoming responses.
-		 */
-		@Override
-		public void onLoad(CoapResponse response) {
-			on();
-
-			// System.out.println("Receiving to: "); //TODO
-			System.out.println("Receiving from: " + response.advanced().getSourceContext().getPeerAddress());
-
-			responses.add(response);
-			System.out.println(Utils.prettyPrint(response));
-		}
-
-		@Override
-		public void onError() {
-			System.err.println("error");
 		}
 	}
 }
