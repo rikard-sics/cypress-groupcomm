@@ -132,12 +132,12 @@ import org.slf4j.LoggerFactory;
 		}
 
 		// Group communication proxy: the proxy reads or adds these options
-<span class="fc bfc" id="L135" title="All 2 branches covered.">		for (Option o : options.getOthers()) {</span>
-<span class="fc bfc" id="L136" title="All 2 branches covered.">			if (o.getNumber() == OptionNumberRegistry.MULTICAST_TIMEOUT</span>
-<span class="pc bpc" id="L137" title="1 of 2 branches missed.">					|| o.getNumber() == OptionNumberRegistry.REPLY_FROM) {</span>
-<span class="fc" id="L138">				ret.addOption(o);</span>
+<span class="pc bpc" id="L135" title="1 of 2 branches missed.">		for (Option o : options.getOthers()) {</span>
+<span class="nc bnc" id="L136" title="All 2 branches missed.">			if (o.getNumber() == OptionNumberRegistry.MULTICAST_TIMEOUT</span>
+<span class="nc bnc" id="L137" title="All 2 branches missed.">					|| o.getNumber() == OptionNumberRegistry.REPLY_FROM) {</span>
+<span class="nc" id="L138">				ret.addOption(o);</span>
 			}
-<span class="fc" id="L140">		}</span>
+<span class="nc" id="L140">		}</span>
 
 <span class="fc" id="L142">		return ret;</span>
 	}
