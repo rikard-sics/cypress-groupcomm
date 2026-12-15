@@ -131,6 +131,14 @@ public class OptionJuggle {
 			ret.setEdhoc();
 		}
 
+		// Group communication proxy: the proxy reads or adds these options
+		for (Option o : options.getOthers()) {
+			if (o.getNumber() == OptionNumberRegistry.MULTICAST_TIMEOUT
+					|| o.getNumber() == OptionNumberRegistry.REPLY_FROM) {
+				ret.addOption(o);
+			}
+		}
+
 		return ret;
 	}
 
@@ -152,6 +160,8 @@ public class OptionJuggle {
 			case OptionNumberRegistry.PROXY_SCHEME:
 			case OptionNumberRegistry.OSCORE:
 			case OptionNumberRegistry.EDHOC: // EDHOC
+			case OptionNumberRegistry.MULTICAST_TIMEOUT: // Group communication proxy
+			case OptionNumberRegistry.REPLY_FROM: // Group communication proxy
 				// do not encrypt
 				break;
 			case OptionNumberRegistry.PROXY_URI:
