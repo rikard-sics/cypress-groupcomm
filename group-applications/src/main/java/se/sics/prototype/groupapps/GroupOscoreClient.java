@@ -19,6 +19,7 @@ package se.sics.prototype.groupapps;
 import java.io.File;
 import java.net.Inet6Address;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
@@ -43,8 +44,10 @@ import org.eclipse.californium.oscore.OSCoreCoapStackFactory;
 import org.eclipse.californium.oscore.Utility;
 import org.eclipse.californium.oscore.group.GroupCtx;
 import org.eclipse.californium.oscore.group.OptionEncoder;
+import org.eclipse.californium.proxy2.resources.ReplyFromOption;
 
 import jakarta.websocket.ClientEndpoint;
+import se.sics.prototype.support.ProxyConnection;
 
 /**
  * Group OSCORE client application.
@@ -76,6 +79,12 @@ public class GroupOscoreClient {
 	 * Time to wait for replies to the multicast request
 	 */
 	private static final int HANDLER_TIMEOUT = 2500;
+
+	/**
+	 * Time in seconds during which the proxy returns responses, if one is used.
+	 * Must be shorter than the time to wait for replies.
+	 */
+	private static final int MULTICAST_TIMEOUT = 2;
 
 	/**
 	 * Whether to use OSCORE or not.
@@ -122,6 +131,12 @@ public class GroupOscoreClient {
 	private static CoapClient client;
 
 	/**
+	 * Connection to the proxy that group requests are sent to. Is null if they
+	 * are sent to the group directly.
+	 */
+	private static ProxyConnection proxy;
+
+	/**
 	 * Start using a new Group OSCORE context, after having joined the group
 	 * again. The previous context and its keys are deleted.
 	 * 
@@ -139,10 +154,12 @@ public class GroupOscoreClient {
 	 * @param derivedCtx the Group OSCORE context
 	 * @param multicastIP multicast IP to send to
 	 * @param setClientName name of this client (Client1 / Client2)
+	 * @param proxyURI URI of the proxy to use, or null to use none
 	 * 
 	 * @throws Exception on failure
 	 */
-	public static void start(GroupCtx derivedCtx, InetAddress multicastIP, String setClientName) throws Exception {
+	public static void start(GroupCtx derivedCtx, InetAddress multicastIP, String setClientName, String proxyURI)
+			throws Exception {
 		/**
 		 * URI to perform request against. Need to check for IPv6 to surround it
 		 * with []
@@ -176,12 +193,17 @@ public class GroupOscoreClient {
 		client.setEndpoint(endpoint);
 		client.setURI(requestURI);
 
+		if (proxyURI != null) {
+			proxy = new ProxyConnection(proxyURI, setClientName, config);
+		}
+
 		// Information about the sender
 		System.out.println("==================");
 		System.out.println("*Multicast sender");
 		System.out.println("Uses OSCORE: " + useOSCORE);
 		System.out.println("Request destination: " + requestURI);
 		System.out.println("Request destination port: " + destinationPort);
+		System.out.println("Proxy: " + proxyURI);
 		System.out.println("Outgoing port: " + endpoint.getAddress().getPort());
 		System.out.println("=");
 
@@ -280,20 +302,27 @@ public class GroupOscoreClient {
 			}
 		}
 
+		// Send the request to the proxy, if one is used
+		CoapClient sender = client;
+		if (proxy != null && pairwise == false) {
+			proxy.prepareRequest(multicastRequest, requestURI, MULTICAST_TIMEOUT);
+			sender = proxy.getClient();
+		}
+
 		handler.clearResponses();
 		try {
-			String host = new URI(client.getURI()).getHost();
-			int port = new URI(client.getURI()).getPort();
+			String host = new URI(sender.getURI()).getHost();
+			int port = new URI(sender.getURI()).getPort();
 			System.out.println("Sending to: " + host + ":" + port);
 		} catch (URISyntaxException e) {
 			System.err.println("Failed to parse destination URI");
 			e.printStackTrace();
 		}
-		System.out.println("Sending from: " + client.getEndpoint().getAddress());
+		System.out.println("Sending from: " + sender.getEndpoint().getAddress());
 		System.out.println(Utils.prettyPrint(multicastRequest));
 
 		// sends a multicast request
-		client.advanced(handler, multicastRequest);
+		sender.advanced(handler, multicastRequest);
 		while (handler.waitOn(HANDLER_TIMEOUT)) {
 			// Wait for responses
 		}
@@ -303,6 +332,10 @@ public class GroupOscoreClient {
 		} catch (InterruptedException e) {
 			System.err.println("Error: Failed to sleep after sending request");
 			e.printStackTrace();
+		}
+
+		if (sender != client) {
+			proxy.finishRequest(multicastRequest, handler.getResponses().isEmpty());
 		}
 
 		return handler.getResponses();
@@ -354,6 +387,12 @@ public class GroupOscoreClient {
 
 			// System.out.println("Receiving to: ");
 			System.out.println("Receiving from: " + response.advanced().getSourceContext().getPeerAddress());
+
+			// Added by the proxy, when one is used
+			InetSocketAddress server = ReplyFromOption.getServer(response.getOptions());
+			if (server != null) {
+				System.out.println("Reply-From: " + server);
+			}
 
 			System.out.println(Utils.prettyPrint(response));
 

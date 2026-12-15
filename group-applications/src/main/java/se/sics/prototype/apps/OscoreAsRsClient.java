@@ -67,6 +67,7 @@ import org.eclipse.californium.oscore.OSCoreCtxDB;
 import org.eclipse.californium.oscore.OSException;
 import org.eclipse.californium.oscore.group.GroupCtx;
 import org.eclipse.californium.oscore.group.MultiKey;
+import org.eclipse.californium.scandium.config.DtlsConfig;
 import org.junit.Assert;
 
 import com.upokecenter.cbor.CBORObject;
@@ -155,6 +156,7 @@ public class OscoreAsRsClient {
 
 	static {
 		CoapConfig.register();
+		DtlsConfig.register();
 	}
 
 	/**
@@ -188,6 +190,7 @@ public class OscoreAsRsClient {
 		String memberName = "Client1";
 		String networkInterface = null;
 		String ipAddress = null;
+		String proxyURI = null;
 		int delay = 0;
 		int checkInterval = 0;
 		for (int i = 0; i < args.length; i++) {
@@ -219,6 +222,13 @@ public class OscoreAsRsClient {
 				i++;
 			} else if (args[i].toLowerCase().endsWith("-ip")) {
 				ipAddress = args[i + 1];
+				i++;
+			} else if (args[i].toLowerCase().endsWith("-proxy")) {
+				proxyURI = args[i + 1];
+				if (!proxyURI.startsWith("coaps://")) {
+					System.err.println("Error: The proxy URI must start with coaps://");
+					System.exit(1);
+				}
 				i++;
 			} else if (args[i].toLowerCase().endsWith("-help")) {
 				printHelp();
@@ -288,6 +298,7 @@ public class OscoreAsRsClient {
 		System.out.println("\tMember name: " + memberName);
 		System.out.println("\tGroup: " + group);
 		System.out.println("\tNetwork interface: " + networkInterface);
+		System.out.println("\tProxy: " + proxyURI);
 		System.out.println("\tKey to AS: " + StringUtil.byteArray2Hex(keyToAS));
 
 		// Get OneKey representation of this member's public/private key
@@ -310,9 +321,9 @@ public class OscoreAsRsClient {
 		try {
 			if (memberName.equals("Client1") || memberName.equals("Client2")) {
 				if (yggio == false) {
-					GroupOscoreClient.start(derivedCtx, multicastIP, memberName);
+					GroupOscoreClient.start(derivedCtx, multicastIP, memberName, proxyURI);
 				} else {
-					YggioGroupOscoreClient.start(derivedCtx, multicastIP, memberName, ipAddress);
+					YggioGroupOscoreClient.start(derivedCtx, multicastIP, memberName, ipAddress, proxyURI);
 				}
 			} else {
 				if (yggio == false) {
@@ -1340,7 +1351,7 @@ public class OscoreAsRsClient {
 	 * Print help message with valid command line arguments
 	 */
 	private static void printHelp() {
-		System.out.println("Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -check Seconds ] [ -pause true|false ] [ -yggio true|false ] [ -interface Name ] [ -ip Address ] [ -help ]");
+		System.out.println("Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -check Seconds ] [ -pause true|false ] [ -yggio true|false ] [ -interface Name ] [ -ip Address ] [ -proxy URI ] [ -help ]");
 
 		System.out.println("Options:");
 
@@ -1371,6 +1382,9 @@ public class OscoreAsRsClient {
 
 		System.out.print("-ip");
 		System.out.println("\t IP address to bind to for multicast sending [Default: Pick automatically]");
+
+		System.out.print("-proxy");
+		System.out.println("\t URI of the proxy that Client2 sends its group requests to, e.g. coaps://localhost:5684 [Default: None, send to the group directly]");
 
 		System.out.print("-help");
 		System.out.println("\t Print help");
