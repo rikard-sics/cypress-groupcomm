@@ -29,7 +29,6 @@ import java.util.Map;
 import java.util.Set;
 
 import org.eclipse.californium.core.coap.CoAP.ResponseCode;
-import org.eclipse.californium.core.coap.CoAP;
 import org.eclipse.californium.core.coap.MediaTypeRegistry;
 import org.eclipse.californium.core.coap.CoAP.Type;
 import org.eclipse.californium.core.CoapClient;
@@ -208,6 +207,8 @@ public class ProxyCoapClientResource extends ProxyCoapResource {
 
 		@Override
 		public void onResponse(Response incomingResponse) {
+			// Get the address first, a too large response is replaced below
+			InetSocketAddress server = incomingResponse.getSourceContext().getPeerAddress();
 			int size = incomingResponse.getPayloadSize();
 			if (!baseResource.checkMaxResourceBodySize(size)) {
 				incomingResponse = new Response(ResponseCode.BAD_GATEWAY);
@@ -220,17 +221,10 @@ public class ProxyCoapClientResource extends ProxyCoapResource {
 			}
 			ProxyCoapClientResource.LOGGER.debug("ProxyCoapClientResource received {}", incomingResponse);
 
-			// Save source address of response to add as CoAP option
-			// (Response-Forwarding)
-			InetAddress responseSourceHost = incomingResponse.getSourceContext().getPeerAddress().getAddress();
-			int responseSourcePort = incomingResponse.getSourceContext().getPeerAddress().getPort();
-
 			// Retrieve information about original request
 			// Meaning the Proxy-Uri, or Uri-Host (when Proxy-Scheme is used)
-			Integer originalReqDstPort = null;
 			boolean originalReqEndDstMcast = false;
 			if (cacheKey != null) {
-				originalReqDstPort = cacheKey.getUri().getPort();
 				String originalReqDstHost = cacheKey.getUri().getHost();
 
 				try {
@@ -244,19 +238,10 @@ public class ProxyCoapClientResource extends ProxyCoapResource {
 				}
 			}
 
-			// https://datatracker.ietf.org/doc/html/draft-tiloca-core-groupcomm-proxy-07#section-3
-			ResponseForwardingOption responseForwarding = new ResponseForwardingOption(ResponseForwardingOption.NUMBER);
-			responseForwarding.setTpId(1);
-			responseForwarding.setSrvHost(responseSourceHost);
-			if (responseSourcePort != -1 && responseSourcePort != CoAP.DEFAULT_COAP_PORT) {
-				responseForwarding.setSrvPort(responseSourcePort);
-			}
-			if (originalReqDstPort != null && originalReqDstPort == responseSourcePort) {
-				responseForwarding.setSrvPortNull();
-			}
-
+			// Tell the client which server the response comes from
+			// https://datatracker.ietf.org/doc/html/draft-ietf-core-groupcomm-proxy-07#section-3
 			if (originalReqEndDstMcast) {
-				incomingResponse.getOptions().addOption(responseForwarding);
+				incomingResponse.getOptions().addOption(ReplyFromOption.create(server));
 			}
 
 			// Build outgoing response with option

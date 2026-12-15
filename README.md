@@ -99,7 +99,7 @@ https://www.andreafortuna.org/2016/06/08/java-tips-how-to-fix-the-invalidkeyexce
     - Relocate Jacoco code coverage reports for deployment to gh-pages
 
 - californium-extended/
-    - Modified version of the Californium CoAP library with support for EDHOC and Group OSCORE
+    - Modified version of the Californium CoAP library with support for EDHOC, Group OSCORE, and forwarding of group requests by a proxy
 
 - ace/
     - Implementation of ACE with support for Group Managers and the Group Joining procedure

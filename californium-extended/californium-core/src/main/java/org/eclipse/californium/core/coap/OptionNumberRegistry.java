@@ -80,6 +80,10 @@ public final class OptionNumberRegistry {
 	// RFC 7967
 	public static final int NO_RESPONSE		= 258;
 
+	// draft-ietf-core-groupcomm-proxy-07 (suggested numbers)
+	public static final int MULTICAST_TIMEOUT	= 2;
+	public static final int REPLY_FROM		= 248;
+
 	/**
 	 * Option names.
 	 */
@@ -113,6 +117,9 @@ public final class OptionNumberRegistry {
 		public static final String No_Response		= "No-Response";
 
 		public static final String Edhoc = "EDHOC";
+
+		public static final String Multicast_Timeout	= "Multicast-Timeout";
+		public static final String Reply_From		= "Reply-From";
 
 	}
 

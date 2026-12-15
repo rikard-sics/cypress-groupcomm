@@ -17,6 +17,7 @@
 package org.eclipse.californium.examples;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.security.Provider;
@@ -39,7 +40,7 @@ import org.eclipse.californium.oscore.OSCoreCoapStackFactory;
 import org.eclipse.californium.oscore.OSException;
 import org.eclipse.californium.oscore.group.GroupCtx;
 import org.eclipse.californium.oscore.group.MultiKey;
-import org.eclipse.californium.proxy2.resources.ResponseForwardingOption;
+import org.eclipse.californium.proxy2.resources.ReplyFromOption;
 
 import net.i2p.crypto.eddsa.EdDSASecurityProvider;
 
@@ -158,15 +159,9 @@ public class ExampleProxy2CoapClient {
 			CoapResponse response = client.advanced(request);
 			System.out.println("Received response from proxy:");
 
-			// https://datatracker.ietf.org/doc/html/draft-tiloca-core-groupcomm-proxy-07#section-3
-			ResponseForwardingOption responseForwarding = new ResponseForwardingOption(ResponseForwardingOption.NUMBER);
-
-			// FIXME
-			// responseForwarding
-			// .setValue(response.getOptions().getOthers(ResponseForwardingOption.NUMBER).get(0).getValue());
-
-			System.out.println("Response-Forwarding: " + "tp_id: " + responseForwarding.getTpId() + ", srv_host: "
-					+ responseForwarding.getSrvHost() + ", srv_port: " + responseForwarding.getSrvPort());
+			// https://datatracker.ietf.org/doc/html/draft-ietf-core-groupcomm-proxy-07#section-3
+			InetSocketAddress server = ReplyFromOption.getServer(response.getOptions());
+			System.out.println("Reply-From: " + server);
 
 			CoapResponsePrinter.printResponse(response);
 		} catch (ConnectorException | IOException e) {
@@ -475,20 +470,13 @@ public class ExampleProxy2CoapClient {
 			// System.out.println("Receiving to: ");
 			System.out.println("Receiving from: " + response.advanced().getSourceContext().getPeerAddress());
 
-			// https://datatracker.ietf.org/doc/html/draft-tiloca-core-groupcomm-proxy-07#section-3
-			ResponseForwardingOption responseForwarding = new ResponseForwardingOption(ResponseForwardingOption.NUMBER);
-
-			// FIXME
-			// responseForwarding
-			// .setValue(response.getOptions().getOthers(ResponseForwardingOption.NUMBER).get(0).getValue());
-
-			System.out.println("Response-Forwarding: " + "tp_id: " + responseForwarding.getTpId() + ", srv_host: "
-					+ responseForwarding.getSrvHost() + ", srv_port: " + responseForwarding.getSrvPort());
+			// https://datatracker.ietf.org/doc/html/draft-ietf-core-groupcomm-proxy-07#section-3
+			InetSocketAddress server = ReplyFromOption.getServer(response.getOptions());
+			System.out.println("Reply-From: " + server);
 
 			System.out.println(Utils.prettyPrint(response));
 
-			assert (responseForwarding != null);
-			assert (responseForwarding.getSrvPort() == 5773);
+			assert (server != null);
 			assert (response.getResponseText().contains("Hi! I am the coap server on port"));
 			assert (response.getResponseText().contains("Group OSCORE SID"));
 		}

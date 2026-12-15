@@ -204,6 +204,26 @@ public class StandardOptionRegistry extends MapBasedOptionRegistry {
 	public static final EmptyOption.Definition EDHOC = new EmptyOption.Definition(OptionNumberRegistry.EDHOC,
 			Names.Edhoc);
 
+	// Group communication proxy
+	/**
+	 * Time in seconds during which the client accepts responses.
+	 * 
+	 * @see <a href=
+	 *      "https://datatracker.ietf.org/doc/html/draft-ietf-core-groupcomm-proxy-07#section-2"
+	 *      target= "_blank">The Multicast-Timeout Option</a>
+	 */
+	public static final IntegerOption.Definition MULTICAST_TIMEOUT = new IntegerOption.Definition(
+			OptionNumberRegistry.MULTICAST_TIMEOUT, Names.Multicast_Timeout, true, 0, 4);
+	/**
+	 * Address of the server a response comes from, encoded as CRI.
+	 * 
+	 * @see <a href=
+	 *      "https://datatracker.ietf.org/doc/html/draft-ietf-core-groupcomm-proxy-07#section-3"
+	 *      target= "_blank">The Reply-From Option</a>
+	 */
+	public static final OpaqueOption.Definition REPLY_FROM = new OpaqueOption.Definition(
+			OptionNumberRegistry.REPLY_FROM, Names.Reply_From, true, 5, 1034);
+
 	/**
 	 * Registry with all standard options.
 	 */
@@ -212,7 +232,8 @@ public class StandardOptionRegistry extends MapBasedOptionRegistry {
 	private StandardOptionRegistry() {
 		super(IF_MATCH, URI_HOST, ETAG, IF_NONE_MATCH, URI_PORT, LOCATION_PATH, URI_PATH, CONTENT_FORMAT, MAX_AGE,
 				URI_QUERY, ACCEPT, Q_BLOCK_1, LOCATION_QUERY, PROXY_URI, PROXY_SCHEME, SIZE1, OBSERVE, BLOCK1, BLOCK2,
-				SIZE2, Q_BLOCK_2, OSCORE, ECHO, NO_RESPONSE, REQUEST_TAG, EDHOC); // EDHOC
+				SIZE2, Q_BLOCK_2, OSCORE, ECHO, NO_RESPONSE, REQUEST_TAG, EDHOC, // EDHOC
+				MULTICAST_TIMEOUT, REPLY_FROM); // Group communication proxy
 	}
 
 	/**
