@@ -359,7 +359,7 @@ public class Token implements Endpoint, AutoCloseable {
 <span class="fc" id="L359">	}</span>
 
 	@Override
-	public Message processMessage(Message msg) {
+	public synchronized Message processMessage(Message msg) {
 		// Purge expired tokens from the database
 		try {
 <span class="fc" id="L365">			this.db.purgeExpiredTokens(this.time.getCurrentTime());</span>
