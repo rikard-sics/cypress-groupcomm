@@ -27,7 +27,7 @@ OscoreAsRsClient -name Client2
 
 **Full list of command line parameters:**  
 The following is the full list of command line parameters supported by the OscoreAsRsClient application:  
-*Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -check Seconds ] [ -pause true|false ] [ -yggio true|false ] [ -interface Name ] [ -ip Address ] [ -help ]*
+*Usage: [ -name Name ] [ -gm URI ] [ -as URI ] [ -delay Seconds ] [ -check Seconds ] [ -pause true|false ] [ -yggio true|false ] [ -interface Name ] [ -ip Address ] [ -proxy URI ] [ -help ]*
 - *-name*: Name/Role of this peer
 - *-gm*: Group Manager base URI
 - *-as*: Authorization Server base URI
@@ -37,6 +37,7 @@ The following is the full list of command line parameters supported by the Oscor
 - *-yggio*: - Run in Yggio mode, see below (default: false)
 - *-interface*: - Name of the network interface to use for multicast listening (default: picked automatically). Used by the servers in Yggio mode.
 - *-ip*: - IP address to bind to for multicast sending (default: picked automatically). Used by the clients in Yggio mode.
+- *-proxy*: - URI of the proxy that Client2 sends its requests to, see below (default: none, requests are sent to the group directly)
 - *-help*: - Print help
 
 If the Group Manager or Authorization Server are running on a different host, the options *-gm* and *-as* can be used.  
@@ -64,8 +65,19 @@ Example:
 OscoreAsRsClient -name Server1 -yggio true -interface eth0  
 OscoreAsRsClient -name Client1 -yggio true -ip 192.168.0.10  
 
+**Proxy**  
+Client2 can send its requests to a proxy, instead of sending them to the group directly. The GroupcommProxy forwards each request to the servers using multicast, and returns the response of every server to Client2. Group OSCORE is still used end-to-end between Client2 and the servers, so the proxy cannot read the requests and responses.
+- Only Client2 can use the proxy. They communicate using DTLS with a pre-shared key.
+- Both read the key from the file *proxypsk.txt*, in the folder they are started from.
+- The GroupcommProxy supports the *-port* parameter to set the port it listens on (default: 5684).
+
+Example:  
+GroupcommProxy  
+OscoreAsRsClient -name Client2 -proxy coaps://localhost:5684  
+
 **Relevant documentation**  
 https://datatracker.ietf.org/doc/rfc8613/  
 https://datatracker.ietf.org/doc/rfc9200/  
 https://datatracker.ietf.org/doc/draft-ietf-core-oscore-groupcomm/  
+https://datatracker.ietf.org/doc/draft-ietf-core-groupcomm-proxy/  
 https://datatracker.ietf.org/doc/draft-ietf-ace-key-groupcomm-oscore/
